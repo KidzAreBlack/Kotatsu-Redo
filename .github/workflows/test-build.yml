@@ -1,0 +1,32 @@
+name: Test build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Publish the APK as a release of this fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" kotatsu-test.apk
+          gh release delete test-build --yes --cleanup-tag || true
+          gh release create test-build kotatsu-test.apk \
+            --title "Test build ($(git rev-parse --short HEAD))" \
+            --notes "Debug build of the Asura entry fix, for testing only. Installs next to the normal app as Kotatsu Debug." \
+            --prerelease --target "$GITHUB_SHA"
