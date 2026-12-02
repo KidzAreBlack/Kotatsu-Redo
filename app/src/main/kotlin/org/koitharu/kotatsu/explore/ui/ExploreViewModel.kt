@@ -168,6 +168,9 @@ class ExploreViewModel @Inject constructor(
 		settings.closeTip(TIP_SUGGESTIONS)
 	}
 
+	/** Ids of every source on the screen, for selecting them all. */
+	fun allSourceIds(): List<Long> = content.value.mapNotNull { (it as? MangaSourceItem)?.id }
+
 	fun sourcesSnapshot(ids: LongSet): List<MangaSourceInfo> {
 		return content.value.mapNotNull {
 			(it as? MangaSourceItem)?.takeIf { x -> x.id in ids }?.source

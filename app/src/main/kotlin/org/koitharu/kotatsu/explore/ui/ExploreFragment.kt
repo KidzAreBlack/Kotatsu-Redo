@@ -202,6 +202,7 @@ class ExploreFragment :
 		menu.findItem(R.id.action_disable)?.isVisible = !viewModel.isAllSourcesEnabled.value &&
 			selectedSources.all { it.mangaSource is ParserMangaSource }
 		menu.findItem(R.id.action_delete)?.isVisible = selectedSources.all { it.mangaSource is ExternalMangaSource }
+		menu.findItem(R.id.action_select_all)?.isVisible = selectedSources.size < viewModel.allSourceIds().size
 		return super.onPrepareActionMode(controller, mode, menu)
 	}
 
@@ -244,6 +245,9 @@ class ExploreFragment :
 				viewModel.setSourcesPinned(selectedSources, isPinned = false)
 				mode?.finish()
 			}
+
+			// Stays in selection mode, to act on them all
+			R.id.action_select_all -> controller.addAll(viewModel.allSourceIds())
 
 			else -> return false
 		}
