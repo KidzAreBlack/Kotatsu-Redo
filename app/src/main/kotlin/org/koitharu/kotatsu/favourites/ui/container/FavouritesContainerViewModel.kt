@@ -18,7 +18,9 @@ import org.koitharu.kotatsu.core.ui.util.ReversibleAction
 import org.koitharu.kotatsu.core.ui.util.ReversibleHandle
 import org.koitharu.kotatsu.core.util.ext.MutableEventFlow
 import org.koitharu.kotatsu.core.util.ext.call
+import org.koitharu.kotatsu.favourites.domain.CheckFavouriteSourcesUseCase
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
+import org.koitharu.kotatsu.favourites.domain.SourcesCheck
 import org.koitharu.kotatsu.favourites.ui.list.FavouritesListFragment.Companion.NO_ID
 import javax.inject.Inject
 
@@ -26,9 +28,13 @@ import javax.inject.Inject
 class FavouritesContainerViewModel @Inject constructor(
 	private val settings: AppSettings,
 	private val favouritesRepository: FavouritesRepository,
+	private val checkFavouriteSources: CheckFavouriteSourcesUseCase,
 ) : BaseViewModel() {
 
 	val onActionDone = MutableEventFlow<ReversibleAction>()
+
+	/** The result of [checkSources], to show. */
+	val onSourcesChecked = MutableEventFlow<SourcesCheck>()
 
 	private val categoriesStateFlow = favouritesRepository.observeCategoriesForLibrary()
 		.withErrorHandling()
@@ -69,6 +75,21 @@ class FavouritesContainerViewModel @Inject constructor(
 				onActionDone.call(ReversibleAction(R.string.category_hidden_done, reverse))
 			}
 		}
+	}
+
+	/** Tries the favourites' sources, remembering the broken ones; [isLoading] while it runs. */
+	fun checkSources() {
+		if (isLoading.value) {
+			return
+		}
+		launchLoadingJob(Dispatchers.Default) {
+			onSourcesChecked.call(checkFavouriteSources())
+		}
+	}
+
+	/** Turns on hiding the favourites of broken sources, from the result of [checkSources]. */
+	fun hideBrokenSources() {
+		settings.isFavoritesUnavailableSourcesHidden = true
 	}
 
 	fun deleteCategory(categoryId: Long) {

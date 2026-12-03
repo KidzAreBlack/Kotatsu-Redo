@@ -517,6 +517,7 @@ class DetailsActivity :
 	}
 
 	private fun onHistoryChanged(info: HistoryInfo, isLoading: Boolean) = with(infoBinding) {
+		val estimatedChapter = info.estimatedChapter
 		textViewChapters.text = when {
 			isLoading -> getString(R.string.loading_)
 			info.currentChapter >= 0 -> getString(
@@ -524,6 +525,18 @@ class DetailsActivity :
 				info.currentChapter + 1,
 				info.totalChapters,
 			).withEstimatedTime(info.estimatedTime)
+
+			// Read, but the chapter is not in this list: say where, so the place is not lost with the source
+			info.history != null && info.lastReadChapter?.numberString() != null -> getString(
+				R.string.last_read_chapter,
+				info.lastReadChapter.numberString(),
+			)
+
+			info.history != null && estimatedChapter != null -> getString(
+				R.string.last_read_about_chapter,
+				estimatedChapter,
+				info.history.chaptersCount,
+			)
 
 			info.totalChapters == 0 -> getString(R.string.no_chapters)
 			info.totalChapters == -1 -> getString(R.string.error_occurred)

@@ -19,4 +19,9 @@
 		android:orderInCategory="50"
 		android:title="@string/hide_unavailable_sources" />
 
+	<item
+		android:id="@+id/action_check_sources"
+		android:orderInCategory="51"
+		android:title="@string/check_sources" />
+
 </menu>

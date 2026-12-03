@@ -30,10 +30,13 @@ sealed interface ListFilterOption {
 	fun getIconData(): Any? = null
 
 	/**
-	 * Only manga whose source can still be used: one of the app's sources not marked broken, a local or external
-	 * one, or anything downloaded. Not offered as a chip: added by the favourites setting that hides the others.
+	 * Only manga whose source can still be used: one of the app's sources not marked broken nor in [brokenSources]
+	 * (found not working by "Check sources"), a local or external one, or anything downloaded. Not offered as a
+	 * chip: added by the favourites setting that hides the others.
 	 */
-	data object AvailableSources : ListFilterOption {
+	data class AvailableSources(
+		val brokenSources: Set<String>,
+	) : ListFilterOption {
 
 		override val titleResId: Int
 			get() = R.string.hide_unavailable_sources

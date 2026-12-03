@@ -193,9 +193,11 @@ class FavouritesListViewModel @Inject constructor(
 
 	/** Adds [ListFilterOption.AvailableSources] while the setting to hide the other favourites is on. */
 	private fun Flow<Set<ListFilterOption>>.withUnavailableSourcesHidden(): Flow<Set<ListFilterOption>> = combine(
+		this,
 		settings.observeAsFlow(AppSettings.KEY_FAVORITES_HIDE_UNAVAILABLE) { isFavoritesUnavailableSourcesHidden },
-	) { filters, hide ->
-		if (hide) filters + ListFilterOption.AvailableSources else filters
+		settings.observeAsFlow(AppSettings.KEY_FAVORITES_BROKEN_SOURCES) { favoritesBrokenSources },
+	) { filters, hide, brokenSources ->
+		if (hide) filters + ListFilterOption.AvailableSources(brokenSources) else filters
 	}
 
 	private fun getEmptyState(hasFilters: Boolean) = if (hasFilters) {

@@ -11,6 +11,7 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 class FavouritesContainerMenuProvider(
 	private val router: AppRouter,
 	private val settings: AppSettings,
+	private val onCheckSources: () -> Unit,
 ) : MenuProvider {
 
 	override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
@@ -29,6 +30,10 @@ class FavouritesContainerMenuProvider(
 
 			R.id.action_duplicates -> {
 				router.openFavouriteDuplicates()
+			}
+
+			R.id.action_check_sources -> {
+				onCheckSources()
 			}
 
 			R.id.action_hide_unavailable -> {

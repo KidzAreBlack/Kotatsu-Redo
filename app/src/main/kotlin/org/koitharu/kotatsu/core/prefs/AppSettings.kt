@@ -134,6 +134,11 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_DISABLE_NSFW, false)
 		set(value) = prefs.edit { putBoolean(KEY_DISABLE_NSFW, value) }
 
+	/** Names of the sources the last "Check sources" found not working, hidden with the broken ones. */
+	var favoritesBrokenSources: Set<String>
+		get() = prefs.getStringSet(KEY_FAVORITES_BROKEN_SOURCES, null).orEmpty()
+		set(value) = prefs.edit { putStringSet(KEY_FAVORITES_BROKEN_SOURCES, value) }
+
 	/** Leave favourites whose source is broken or no longer in the app out of the favourites lists. */
 	var isFavoritesUnavailableSourcesHidden: Boolean
 		get() = prefs.getBoolean(KEY_FAVORITES_HIDE_UNAVAILABLE, false)
@@ -964,6 +969,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_LOCAL_MANGA_DIRS = "local_manga_dirs"
 		const val KEY_DISABLE_NSFW = "no_nsfw"
 		const val KEY_FAVORITES_HIDE_UNAVAILABLE = "favorites_hide_unavailable"
+		const val KEY_FAVORITES_BROKEN_SOURCES = "favorites_broken_sources"
 		const val KEY_RELATED_MANGA = "related_manga"
 		const val KEY_NAV_MAIN = "nav_main"
 		const val KEY_NAV_LABELS = "nav_labels"

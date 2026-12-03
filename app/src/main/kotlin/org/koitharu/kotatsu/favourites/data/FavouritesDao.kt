@@ -352,7 +352,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 		ListFilterOption.Downloaded -> "EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id)"
 		is ListFilterOption.Source -> "manga.source = ${sqlEscapeString(option.mangaSource.name)}"
 		is ListFilterOption.ContentType -> contentTypeCondition(option)
-		ListFilterOption.AvailableSources -> availableSourcesCondition()
+		is ListFilterOption.AvailableSources -> availableSourcesCondition(option.brokenSources)
 		else -> null
 	}
 
@@ -363,10 +363,15 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 	 * and the next check that succeeds shows the manga again.
 	 * A downloaded manga is always kept: it can be read whatever became of its source.
 	 */
-	private fun availableSourcesCondition(): String {
+	private fun availableSourcesCondition(brokenSources: Set<String>): String {
 		val knownSource = "(" + WorkingSourcesClause.get() +
 			"manga.source = ${sqlEscapeString(LocalMangaSource.name)} OR " +
-			"manga.source LIKE 'content:%')"
+			"manga.source LIKE 'content:%')" +
+			if (brokenSources.isEmpty()) {
+				""
+			} else {
+				" AND manga.source NOT IN (${brokenSources.joinToString(",") { sqlEscapeString(it) }})"
+			}
 		val lastCheckFailed = "EXISTS(SELECT * FROM tracks WHERE tracks.manga_id = favourites.manga_id " +
 			"AND tracks.last_result = ${TrackEntity.RESULT_FAILED})"
 		val downloaded = "EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id)"
