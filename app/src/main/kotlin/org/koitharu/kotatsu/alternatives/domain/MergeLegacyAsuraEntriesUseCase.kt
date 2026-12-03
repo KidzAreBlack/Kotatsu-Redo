@@ -1,6 +1,8 @@
 package org.koitharu.kotatsu.alternatives.domain
 
 import android.util.Log
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.model.UnknownMangaSource
 import org.koitharu.kotatsu.core.os.NetworkState
@@ -35,7 +37,12 @@ class MergeLegacyAsuraEntriesUseCase @Inject constructor(
 	private val networkState: NetworkState,
 ) {
 
-	suspend operator fun invoke() {
+	/** One run at a time (at start, and after a restore): two would merge the same entries at once. */
+	suspend operator fun invoke() = runLock.withLock {
+		mergeAll()
+	}
+
+	private suspend fun mergeAll() {
 		val source = MangaSource(SOURCE_NAME)
 		if (source == UnknownMangaSource) {
 			return
@@ -79,6 +86,8 @@ class MergeLegacyAsuraEntriesUseCase @Inject constructor(
 	}
 
 	private companion object {
+
+		val runLock = Mutex()
 
 		const val TITLE_THRESHOLD = 0.2f
 		const val TAG = "LegacyAsuraEntries"

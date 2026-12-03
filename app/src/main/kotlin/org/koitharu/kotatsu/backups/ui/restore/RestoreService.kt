@@ -10,10 +10,12 @@ import androidx.annotation.CheckResult
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.alternatives.domain.MergeLegacyAsuraEntriesUseCase
 import org.koitharu.kotatsu.backups.data.BackupRepository
 import org.koitharu.kotatsu.backups.domain.BackupSection
 import org.koitharu.kotatsu.backups.ui.BaseBackupRestoreService
@@ -22,9 +24,11 @@ import org.koitharu.kotatsu.core.util.ext.checkNotificationPermission
 import org.koitharu.kotatsu.core.util.ext.getSerializableExtraCompat
 import org.koitharu.kotatsu.core.util.ext.powerManager
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
+import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
 import org.koitharu.kotatsu.core.util.ext.toUriOrNull
 import org.koitharu.kotatsu.core.util.ext.withPartialWakeLock
 import org.koitharu.kotatsu.core.util.progress.Progress
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import java.io.FileNotFoundException
 import org.koitharu.kotatsu.core.exceptions.BadBackupFormatException
 import java.io.EOFException
@@ -41,6 +45,9 @@ class RestoreService : BaseBackupRestoreService() {
 
 	@Inject
 	lateinit var repository: BackupRepository
+
+	@Inject
+	lateinit var mergeLegacyAsuraEntries: MergeLegacyAsuraEntriesUseCase
 
 	override suspend fun IntentJobContext.processIntent(intent: Intent) {
 		val notification = buildNotification(Progress.INDETERMINATE)
@@ -72,6 +79,13 @@ class RestoreService : BaseBackupRestoreService() {
 			}
 			progressUpdateJob?.cancelAndJoin()
 			showResultNotification(source, result)
+			// A restore can bring back AsuraComic entries saved under old links, which were otherwise merged only at
+			// the next start. Outside this service, which is done: merging can take a while, a request per series.
+			processLifecycleScope.launch(Dispatchers.Default) {
+				runCatchingCancellable {
+					mergeLegacyAsuraEntries()
+				}.onFailure { it.printStackTraceDebug() }
+			}
 		}
 	}
 

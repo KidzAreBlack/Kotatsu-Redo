@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.favourites.data
 
+import org.koitharu.kotatsu.tracker.data.TrackEntity
 import org.koitharu.kotatsu.core.model.LocalMangaSource
 import android.database.DatabaseUtils.sqlEscapeString
 import androidx.room.Dao
@@ -353,16 +354,22 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 	}
 
 	/**
-	 * The source is one of the working ones (broken ones and ones no longer in the app are not), local or external;
-	 * or the manga is downloaded, which can be read whatever became of its source.
+	 * The source can be used: it is one of the working ones (broken ones and ones no longer in the app are not), local
+	 * or external, and the manga's last check for new chapters did not fail. Sources are marked broken only once
+	 * someone notices; a failed check is how a site that is down, moved or blocking the app shows up before that,
+	 * and the next check that succeeds shows the manga again.
+	 * A downloaded manga is always kept: it can be read whatever became of its source.
 	 */
 	private fun availableSourcesCondition(): String {
 		val working = ActiveParsers.workingSources.joinToString(separator = ",") { sqlEscapeString(it.name) }
 		val workingClause = if (working.isEmpty()) "" else "manga.source IN ($working) OR "
-		return "(" + workingClause +
+		val knownSource = "(" + workingClause +
 			"manga.source = ${sqlEscapeString(LocalMangaSource.name)} OR " +
-			"manga.source LIKE 'content:%' OR " +
-			"EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id))"
+			"manga.source LIKE 'content:%')"
+		val lastCheckFailed = "EXISTS(SELECT * FROM tracks WHERE tracks.manga_id = favourites.manga_id " +
+			"AND tracks.last_result = ${TrackEntity.RESULT_FAILED})"
+		val downloaded = "EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id)"
+		return "(($knownSource AND NOT $lastCheckFailed) OR $downloaded)"
 	}
 
 	private fun contentTypeCondition(option: ListFilterOption.ContentType): String {

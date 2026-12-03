@@ -73,6 +73,9 @@ class BackupRepository @Inject constructor(
     private companion object {
         const val KEY_IDENTITY_SECRET = "secret"
         const val KEY_IDENTITY_NICKNAME = "nickname"
+
+        /** Items per transaction: few enough commits to be quick, and a failed batch is cheap to redo one by one. */
+        const val RESTORE_BATCH_SIZE = 250
     }
 
     private val json = Json {
@@ -190,6 +193,7 @@ class BackupRepository @Inject constructor(
         progress: FlowCollector<Progress>?,
     ): CompositeResult {
         progress?.emit(Progress.INDETERMINATE)
+        val restoredManga = RestoredManga()
         var commonProgress = Progress(0, sections.size)
         var entry = input.nextEntry
         var result = CompositeResult.EMPTY
@@ -198,17 +202,17 @@ class BackupRepository @Inject constructor(
             if (section in sections) {
                 result += when (section) {
                     BackupSection.INDEX -> CompositeResult.EMPTY // useless in our case
-                    BackupSection.HISTORY -> input.readJsonArray<HistoryBackup>(serializer()).restoreToDb {
-                        upsertManga(it.manga)
+                    BackupSection.HISTORY -> input.readJsonArray<HistoryBackup>(serializer()).restoreToDb(restoredManga) {
+                        upsertManga(it.manga, restoredManga)
                         getHistoryDao().upsert(it.toEntity())
                     }
 
-                    BackupSection.CATEGORIES -> input.readJsonArray<CategoryBackup>(serializer()).restoreToDb {
+                    BackupSection.CATEGORIES -> input.readJsonArray<CategoryBackup>(serializer()).restoreToDb(restoredManga) {
                         getFavouriteCategoriesDao().upsert(it.toEntity())
                     }
 
-                    BackupSection.FAVOURITES -> input.readJsonArray<FavouriteBackup>(serializer()).restoreToDb {
-                        upsertManga(it.manga)
+                    BackupSection.FAVOURITES -> input.readJsonArray<FavouriteBackup>(serializer()).restoreToDb(restoredManga) {
+                        upsertManga(it.manga, restoredManga)
                         getFavouritesDao().upsert(it.toEntity())
                     }
 
@@ -227,20 +231,20 @@ class BackupRepository @Inject constructor(
                         CompositeResult.success()
                     }
 
-                    BackupSection.BOOKMARKS -> input.readJsonArray<BookmarkBackup>(serializer()).restoreToDb {
-                        upsertManga(it.manga)
+                    BackupSection.BOOKMARKS -> input.readJsonArray<BookmarkBackup>(serializer()).restoreToDb(restoredManga) {
+                        upsertManga(it.manga, restoredManga)
                         getBookmarksDao().upsert(it.bookmarks.map { b -> b.toEntity() })
                     }
 
-                    BackupSection.SOURCES -> input.readJsonArray<SourceBackup>(serializer()).restoreToDb {
+                    BackupSection.SOURCES -> input.readJsonArray<SourceBackup>(serializer()).restoreToDb(restoredManga) {
                         getSourcesDao().upsert(it.toEntity())
                     }
 
-                    BackupSection.SCROBBLING -> input.readJsonArray<ScrobblingBackup>(serializer()).restoreToDb {
+                    BackupSection.SCROBBLING -> input.readJsonArray<ScrobblingBackup>(serializer()).restoreToDb(restoredManga) {
                         getScrobblingDao().upsert(it.toEntity())
                     }
 
-                    BackupSection.STATS -> input.readJsonArray<StatisticBackup>(serializer()).restoreToDb {
+                    BackupSection.STATS -> input.readJsonArray<StatisticBackup>(serializer()).restoreToDb(restoredManga) {
                         getStatsDao().upsert(it.toEntity())
                     }
 
@@ -368,20 +372,75 @@ class BackupRepository @Inject constructor(
         return JSONObject(tapGridSettings.getAllValues()).toString()
     }
 
-    private suspend fun MangaDatabase.upsertManga(manga: MangaBackup) {
+    /**
+     * A manga is in the backup once per section it is in (history, favourites, bookmarks): written the first time
+     * only, as the copies are the same.
+     */
+    private suspend fun MangaDatabase.upsertManga(manga: MangaBackup, restored: RestoredManga) {
+        if (restored.contains(manga.id)) {
+            return
+        }
         val tags = manga.tags.map { it.toEntity() }
         getTagsDao().upsert(tags)
         getMangaDao().upsert(manga.toEntity(), tags)
+        restored.pending.add(manga.id)
     }
 
-    private suspend inline fun <T> Sequence<T>.restoreToDb(crossinline block: suspend MangaDatabase.(T) -> Unit): CompositeResult {
-        return fold(CompositeResult.EMPTY) { result, item ->
-            result + runCatchingCancellable {
+    /**
+     * Writes the items in transactions of [RESTORE_BATCH_SIZE]. One per item made a restore take minutes: every
+     * commit is a write to storage, and every one also had the lists open in the app queried again.
+     *
+     * An item that fails is skipped and counted as before, the rest of its batch kept. If a whole batch cannot be
+     * committed, its items are written again one by one, so only the bad ones are lost.
+     */
+    private suspend inline fun <T> Sequence<T>.restoreToDb(
+        restored: RestoredManga,
+        crossinline block: suspend MangaDatabase.(T) -> Unit,
+    ): CompositeResult {
+        var result = CompositeResult.EMPTY
+        for (batch in chunked(RESTORE_BATCH_SIZE)) {
+            val batchResult = runCatchingCancellable {
                 database.withTransaction {
-                    database.block(item)
+                    batch.fold(CompositeResult.EMPTY) { acc, item ->
+                        acc + runCatchingCancellable { database.block(item) }
+                    }
                 }
             }
+            result += batchResult.fold(
+                onSuccess = { committed ->
+                    restored.commit()
+                    committed
+                },
+                onFailure = {
+                    restored.rollback()
+                    batch.fold(CompositeResult.EMPTY) { acc, item ->
+                        val itemResult = runCatchingCancellable {
+                            database.withTransaction { database.block(item) }
+                        }
+                        if (itemResult.isSuccess) restored.commit() else restored.rollback()
+                        acc + itemResult
+                    }
+                },
+            )
         }
+        return result
+    }
+
+    /** Ids of the manga written by this restore: committed ones, and those of the transaction under way. */
+    private class RestoredManga {
+
+        private val committed = HashSet<Long>()
+        val pending = HashSet<Long>()
+
+        fun contains(id: Long) = id in committed || id in pending
+
+        fun commit() {
+            committed.addAll(pending)
+            pending.clear()
+        }
+
+        /** Rolled back: those were not written after all. */
+        fun rollback() = pending.clear()
     }
 
     private suspend inline fun <T> Sequence<T>.restoreWithoutTransaction(crossinline block: suspend (T) -> Unit): CompositeResult {
