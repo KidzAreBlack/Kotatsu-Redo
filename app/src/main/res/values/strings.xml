@@ -81,6 +81,7 @@
     <string name="show_duplicates">Show duplicates</string>
     <string name="no_duplicates_found">No duplicates in your favourites</string>
     <string name="merge">Merge</string>
+    <string name="hide_unavailable_sources">Hide broken sources</string>
     <string name="merge_keep_which">Keep which copy?</string>
     <string name="merging">Merging…</string>
     <string name="duplicates_merged">Duplicates merged</string>

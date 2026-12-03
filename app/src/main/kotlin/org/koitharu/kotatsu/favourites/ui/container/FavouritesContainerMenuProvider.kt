@@ -6,13 +6,19 @@ import android.view.MenuItem
 import androidx.core.view.MenuProvider
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.AppRouter
+import org.koitharu.kotatsu.core.prefs.AppSettings
 
 class FavouritesContainerMenuProvider(
 	private val router: AppRouter,
+	private val settings: AppSettings,
 ) : MenuProvider {
 
 	override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
 		menuInflater.inflate(R.menu.opt_favourites_container, menu)
+	}
+
+	override fun onPrepareMenu(menu: Menu) {
+		menu.findItem(R.id.action_hide_unavailable)?.isChecked = settings.isFavoritesUnavailableSourcesHidden
 	}
 
 	override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
@@ -23,6 +29,11 @@ class FavouritesContainerMenuProvider(
 
 			R.id.action_duplicates -> {
 				router.openFavouriteDuplicates()
+			}
+
+			R.id.action_hide_unavailable -> {
+				// The favourites lists follow the setting, and the menu is prepared from it again when opened
+				settings.isFavoritesUnavailableSourcesHidden = !settings.isFavoritesUnavailableSourcesHidden
 			}
 
 			else -> return false

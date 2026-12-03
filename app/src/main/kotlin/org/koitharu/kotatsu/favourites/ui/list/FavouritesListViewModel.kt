@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +57,7 @@ class FavouritesListViewModel @Inject constructor(
 	private val markAsReadUseCase: MarkAsReadUseCase,
 	quickFilterFactory: FavoritesListQuickFilter.Factory,
 	private val screenSearchQuery: ScreenSearchQuery,
-	settings: AppSettings,
+	private val settings: AppSettings,
 	mangaDataRepository: MangaDataRepository,
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>,
 ) : MangaListViewModel(settings, mangaDataRepository, localStorageChanges), QuickFilterListener {
@@ -173,7 +174,7 @@ class FavouritesListViewModel @Inject constructor(
 	private fun observeFavorites() = if (categoryId == NO_ID) {
 		combine(
 			sortOrder.filterNotNull(),
-			quickFilter.appliedOptions.combineWithSettings(),
+			quickFilter.appliedOptions.combineWithSettings().withUnavailableSourcesHidden(),
 			limit,
 			screenSearchQuery.query(SearchSuggestionScope.FAVOURITES),
 		) { order, filters, limit, searchQuery ->
@@ -182,12 +183,19 @@ class FavouritesListViewModel @Inject constructor(
 		}.flattenLatest()
 	} else {
 		combine(
-			quickFilter.appliedOptions.combineWithSettings(),
+			quickFilter.appliedOptions.combineWithSettings().withUnavailableSourcesHidden(),
 			limit,
 			screenSearchQuery.query(SearchSuggestionScope.FAVOURITES),
 		) { filters, limit, searchQuery ->
 			repository.observeAll(categoryId, filters, limit, searchQuery)
 		}.flattenLatest()
+	}
+
+	/** Adds [ListFilterOption.AvailableSources] while the setting to hide the other favourites is on. */
+	private fun Flow<Set<ListFilterOption>>.withUnavailableSourcesHidden(): Flow<Set<ListFilterOption>> = combine(
+		settings.observeAsFlow(AppSettings.KEY_FAVORITES_HIDE_UNAVAILABLE) { isFavoritesUnavailableSourcesHidden },
+	) { filters, hide ->
+		if (hide) filters + ListFilterOption.AvailableSources else filters
 	}
 
 	private fun getEmptyState(hasFilters: Boolean) = if (hasFilters) {

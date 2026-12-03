@@ -13,4 +13,10 @@
 		android:orderInCategory="49"
 		android:title="@string/show_duplicates" />
 
+	<item
+		android:id="@+id/action_hide_unavailable"
+		android:checkable="true"
+		android:orderInCategory="50"
+		android:title="@string/hide_unavailable_sources" />
+
 </menu>

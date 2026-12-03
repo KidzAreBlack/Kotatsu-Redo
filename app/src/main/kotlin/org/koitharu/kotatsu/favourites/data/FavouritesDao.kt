@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.favourites.data
 
+import org.koitharu.kotatsu.core.model.LocalMangaSource
 import android.database.DatabaseUtils.sqlEscapeString
 import androidx.room.Dao
 import androidx.room.Insert
@@ -347,7 +348,21 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 		ListFilterOption.Downloaded -> "EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id)"
 		is ListFilterOption.Source -> "manga.source = ${sqlEscapeString(option.mangaSource.name)}"
 		is ListFilterOption.ContentType -> contentTypeCondition(option)
+		ListFilterOption.AvailableSources -> availableSourcesCondition()
 		else -> null
+	}
+
+	/**
+	 * The source is one of the working ones (broken ones and ones no longer in the app are not), local or external;
+	 * or the manga is downloaded, which can be read whatever became of its source.
+	 */
+	private fun availableSourcesCondition(): String {
+		val working = ActiveParsers.workingSources.joinToString(separator = ",") { sqlEscapeString(it.name) }
+		val workingClause = if (working.isEmpty()) "" else "manga.source IN ($working) OR "
+		return "(" + workingClause +
+			"manga.source = ${sqlEscapeString(LocalMangaSource.name)} OR " +
+			"manga.source LIKE 'content:%' OR " +
+			"EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id))"
 	}
 
 	private fun contentTypeCondition(option: ListFilterOption.ContentType): String {
