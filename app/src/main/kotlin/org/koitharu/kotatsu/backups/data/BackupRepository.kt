@@ -237,9 +237,7 @@ class BackupRepository @Inject constructor(
                         getBookmarksDao().upsert(it.bookmarks.map { b -> b.toEntity() })
                     }
 
-                    BackupSection.SOURCES -> input.readJsonArray<SourceBackup>(serializer()).restoreToDb(restoredManga) {
-                        getSourcesDao().upsert(it.toEntity())
-                    }
+                    BackupSection.SOURCES -> restoreSources(input.readJsonArray<SourceBackup>(serializer()).toList())
 
                     BackupSection.SCROBBLING -> input.readJsonArray<ScrobblingBackup>(serializer()).restoreToDb(restoredManga) {
                         getScrobblingDao().upsert(it.toEntity())
@@ -279,8 +277,8 @@ class BackupRepository @Inject constructor(
 
     /**
      * What of [sections] of the backup in [input] is in the app now, read again after restoring it: categories,
-     * favourites (in their category), history and bookmarks, the things a user would miss. Settings and the rest
-     * have no items to count, and their errors are reported by the restore itself.
+     * favourites (in their category), history, bookmarks and enabled sources, the things a user would miss. Settings
+     * and the rest have no items to count, and their errors are reported by the restore itself.
      */
     suspend fun verifyRestore(input: ZipInputStream, sections: Set<BackupSection>): List<RestoreCheck> {
         val checks = ArrayList<RestoreCheck>()
@@ -309,6 +307,13 @@ class BackupRepository @Inject constructor(
                         val present = database.getHistoryDao().findAllIds().toHashSet()
                         checks += input.readJsonArray<HistoryBackup>(serializer()).check(section) {
                             if (it.mangaId in present) null else it.manga.title
+                        }
+                    }
+
+                    BackupSection.SOURCES -> {
+                        val present = database.getSourcesDao().findAllEnabledNames().toHashSet()
+                        checks += input.readJsonArray<SourceBackup>(serializer()).check(section) {
+                            if (it.source in present) null else it.source
                         }
                     }
 
@@ -441,6 +446,31 @@ class BackupRepository @Inject constructor(
 
     private fun dumpReaderGridSettings(): String {
         return JSONObject(tapGridSettings.getAllValues()).toString()
+    }
+
+    /**
+     * Makes the sources enabled here exactly those of the backup, which lists only the enabled ones: the others are
+     * disabled first, so the ones enabled here and not there do not stay on.
+     *
+     * One transaction, so a backup whose sources can not be restored leaves them as they were, rather than all off.
+     * A backup with no sources in it (an old or damaged one) changes nothing.
+     */
+    private suspend fun restoreSources(sources: List<SourceBackup>): CompositeResult {
+        if (sources.isEmpty()) {
+            return CompositeResult.EMPTY
+        }
+        return runCatchingCancellable {
+            database.withTransaction {
+                val dao = database.getSourcesDao()
+                dao.disableAllSources()
+                for (source in sources) {
+                    dao.upsert(source.toEntity())
+                }
+            }
+        }.fold(
+            onSuccess = { sources.fold(CompositeResult.EMPTY) { acc, _ -> acc + CompositeResult.success() } },
+            onFailure = { CompositeResult.failure(it) },
+        )
     }
 
     /**

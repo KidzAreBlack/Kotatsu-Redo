@@ -146,6 +146,7 @@ abstract class BaseBackupRestoreService : CoroutineIntentService() {
 		BackupSection.CATEGORIES -> R.string.favourites_categories
 		BackupSection.FAVOURITES -> R.string.favourites
 		BackupSection.BOOKMARKS -> R.string.bookmarks
+		BackupSection.SOURCES -> R.string.remote_sources
 		else -> R.string.backup_restore
 	}
 
