@@ -17,6 +17,18 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # The same signing key for every build, so each one installs as an update of the last
+      # (a new random key each time makes Android refuse the update until the app is uninstalled)
+      - name: Use the fixed test signing key
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
+            echo "::warning::No DEBUG_KEYSTORE_B64 secret: this build gets a random key, and will need an uninstall"
+          else
+            mkdir -p ~/.android
+            echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          fi
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
       - name: Publish the APK as a release of this fork
