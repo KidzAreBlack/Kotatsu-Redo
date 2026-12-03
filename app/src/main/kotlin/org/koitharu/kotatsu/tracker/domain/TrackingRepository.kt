@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onStart
+import org.koitharu.kotatsu.core.db.MAX_QUERY_IDS
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toManga
 import org.koitharu.kotatsu.core.db.entity.toMangaTags
@@ -49,6 +50,16 @@ class TrackingRepository @Inject constructor(
 
 	suspend fun getNewChaptersCount(mangaId: Long): Int {
 		return db.getTracksDao().findNewChapters(mangaId)
+	}
+
+	/** [getNewChaptersCount] of many manga in a query per [MAX_QUERY_IDS]; those with none are not in it. */
+	suspend fun getNewChaptersCount(mangaIds: Collection<Long>): Map<Long, Int> {
+		val dao = db.getTracksDao()
+		val result = HashMap<Long, Int>()
+		for (chunk in mangaIds.chunked(MAX_QUERY_IDS)) {
+			dao.findNewChaptersCounts(chunk).associateTo(result) { it.mangaId to it.count }
+		}
+		return result
 	}
 
 	fun observeNewChaptersCount(mangaId: Long): Flow<Int> {

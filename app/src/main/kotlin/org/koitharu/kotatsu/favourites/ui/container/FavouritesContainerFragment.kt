@@ -103,7 +103,19 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	/** Which sources failed, and the choice to hide their favourites, or that all work. */
 	private fun showSourcesCheck(check: SourcesCheck) {
 		val context = context ?: return
+		if (check.checked == 0 && !check.isSaved) {
+			// Offline: nothing was tried
+			buildAlertDialog(context) {
+				setTitle(R.string.check_sources)
+				setMessage(R.string.network_unavailable)
+				setPositiveButton(android.R.string.ok, null)
+			}.show()
+			return
+		}
 		val message = buildString {
+			if (!check.isSaved) {
+				append(getString(R.string.sources_check_not_saved)).append("\n\n")
+			}
 			if (check.broken.isEmpty()) {
 				append(getString(R.string.sources_check_all_working, check.checked))
 			} else {
@@ -118,7 +130,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		buildAlertDialog(context) {
 			setTitle(R.string.check_sources)
 			setMessage(message)
-			if (check.broken.isNotEmpty() && !settings.isFavoritesUnavailableSourcesHidden) {
+			if (check.isSaved && check.broken.isNotEmpty() && !settings.isFavoritesUnavailableSourcesHidden) {
 				setPositiveButton(R.string.hide_them) { _, _ -> viewModel.hideBrokenSources() }
 				setNegativeButton(android.R.string.cancel, null)
 			} else {

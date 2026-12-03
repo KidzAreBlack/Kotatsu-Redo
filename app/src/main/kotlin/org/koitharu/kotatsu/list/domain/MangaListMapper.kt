@@ -7,6 +7,7 @@ import androidx.annotation.IntDef
 import dagger.Reusable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.db.MAX_QUERY_IDS
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ListMode
@@ -60,10 +61,37 @@ class MangaListMapper @Inject constructor(
 	) {
 		val options = getOptions(flags)
 		val overrides = dataRepository.getOverrides()
+		val badges = prefetchBadges(manga, options)
 		manga.mapTo(destination) {
-			toListModelImpl(it, mode, options, overrides[it.id], it.id in pinnedIds)
+			toListModelImpl(it, mode, options, overrides[it.id], it.id in pinnedIds, badges)
 		}
 	}
+
+	/**
+	 * The progress and new chapter counts of all of [manga], a query each (per [MAX_QUERY_IDS]), rather than two
+	 * queries per manga: hundreds for a big library, each time its list is built.
+	 */
+	private suspend fun prefetchBadges(manga: Collection<Manga>, @Options options: Int): Badges {
+		val ids = manga.map { it.id }
+		return Badges(
+			progress = if (options.isBadgeEnabled(PROGRESS)) {
+				historyRepository.getProgress(ids, settings.progressIndicatorMode)
+			} else {
+				null
+			},
+			counters = if (options.isBadgeEnabled(COUNTER) && settings.isTrackerEnabled) {
+				trackingRepository.getNewChaptersCount(ids)
+			} else {
+				null
+			},
+		)
+	}
+
+	/** Badges looked up ahead for a list; a null map is a badge not shown. */
+	private class Badges(
+		val progress: Map<Long, ReadingProgress>?,
+		val counters: Map<Long, Int>?,
+	)
 
 	suspend fun toListModel(
 		manga: Manga,
@@ -96,11 +124,12 @@ class MangaListMapper @Inject constructor(
 		manga: Manga,
 		@Options options: Int,
 		override: MangaOverride?,
+		badges: Badges?,
 	) = MangaCompactListModel(
 		manga = manga,
 		override = override,
 		subtitle = manga.tags.joinToString(", ") { it.title },
-		counter = getCounter(manga.id, options),
+		counter = getCounter(manga.id, options, badges),
 	)
 
 	private suspend fun toDetailedListModel(
@@ -108,12 +137,13 @@ class MangaListMapper @Inject constructor(
 		@Options options: Int,
 		override: MangaOverride?,
 		isPinned: Boolean = false,
+		badges: Badges? = null,
 	) = MangaDetailedListModel(
 		subtitle = manga.altTitles.firstOrNull(),
 		manga = manga,
 		override = override,
-		counter = getCounter(manga.id, options),
-		progress = getProgress(manga.id, options),
+		counter = getCounter(manga.id, options, badges),
+		progress = getProgress(manga.id, options, badges),
 		isFavorite = isFavorite(manga.id, options),
 		isSaved = isSaved(manga.id, options),
 		tags = mapTags(manga.tags),
@@ -125,11 +155,12 @@ class MangaListMapper @Inject constructor(
 		@Options options: Int,
 		override: MangaOverride?,
 		isPinned: Boolean = false,
+		badges: Badges? = null,
 	) = MangaGridModel(
 		manga = manga,
 		override = override,
-		counter = getCounter(manga.id, options),
-		progress = getProgress(manga.id, options),
+		counter = getCounter(manga.id, options, badges),
+		progress = getProgress(manga.id, options, badges),
 		isFavorite = isFavorite(manga.id, options),
 		isSaved = isSaved(manga.id, options),
 		isPinned = isPinned,
@@ -141,22 +172,27 @@ class MangaListMapper @Inject constructor(
 		@Options options: Int,
 		override: MangaOverride?,
 		isPinned: Boolean = false,
+		badges: Badges? = null,
 	): MangaListModel = when (mode) {
-		ListMode.LIST -> toCompactListModel(manga, options, override)
-		ListMode.DETAILED_LIST -> toDetailedListModel(manga, options, override, isPinned)
-		ListMode.GRID -> toGridModel(manga, options, override, isPinned)
+		ListMode.LIST -> toCompactListModel(manga, options, override, badges)
+		ListMode.DETAILED_LIST -> toDetailedListModel(manga, options, override, isPinned, badges)
+		ListMode.GRID -> toGridModel(manga, options, override, isPinned, badges)
 	}
 
-	private suspend fun getCounter(mangaId: Long, @Options options: Int): Int {
-		return if (options.isBadgeEnabled(COUNTER) && settings.isTrackerEnabled) {
+	/** From [badges] when looked up ahead for a whole list, else on its own. */
+	private suspend fun getCounter(mangaId: Long, @Options options: Int, badges: Badges?): Int {
+		badges?.counters?.let { return it[mangaId] ?: 0 }
+		return if (options.isBadgeEnabled(COUNTER) && settings.isTrackerEnabled && badges == null) {
 			trackingRepository.getNewChaptersCount(mangaId)
 		} else {
 			0
 		}
 	}
 
-	private suspend fun getProgress(mangaId: Long, @Options options: Int): ReadingProgress? {
-		return if (options.isBadgeEnabled(PROGRESS)) {
+	/** From [badges] when looked up ahead for a whole list, else on its own. */
+	private suspend fun getProgress(mangaId: Long, @Options options: Int, badges: Badges?): ReadingProgress? {
+		badges?.progress?.let { return it[mangaId] }
+		return if (options.isBadgeEnabled(PROGRESS) && badges == null) {
 			historyRepository.getProgress(mangaId, settings.progressIndicatorMode)
 		} else {
 			null

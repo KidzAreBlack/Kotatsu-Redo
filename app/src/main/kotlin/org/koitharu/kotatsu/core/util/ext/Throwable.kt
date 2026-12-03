@@ -49,6 +49,7 @@ import org.koitharu.kotatsu.parsers.exception.TooManyRequestExceptions
 import org.koitharu.kotatsu.parsers.util.ifNullOrEmpty
 import org.koitharu.kotatsu.scrobbling.common.domain.ScrobblerAuthRequiredException
 import java.io.File
+import java.io.InterruptedIOException
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.NoRouteToHostException
@@ -57,6 +58,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.Locale
 import java.util.zip.ZipException
+import javax.net.ssl.SSLException
 
 private const val MSG_NO_SPACE_LEFT = "No space left on device"
 private const val MSG_CONNECTION_RESET = "Connection reset"
@@ -252,6 +254,18 @@ fun Throwable.isReportable(): Boolean {
     }
     return true
 }
+
+/** A step to do in the browser (a captcha, a sign-in), after which the source works again: not the source broken. */
+fun Throwable.isUserActionRequired(): Boolean =
+    this is CloudFlareException || this is InteractiveActionRequiredException
+
+/**
+ * The source could not be reached at all: no such host, refused, no route, a TLS failure or a timeout. Unlike
+ * [isContentNotFound] (that manga gone from it) or a parsing error (that page), every manga of the source fails so.
+ */
+fun Throwable.isSourceUnreachable(): Boolean = isNetworkError() || // refused and no route are socket errors too
+    this is SSLException ||
+    this is InterruptedIOException // a call timeout; socket ones are network errors
 
 fun Throwable.isNetworkError(): Boolean {
     return this is UnknownHostException

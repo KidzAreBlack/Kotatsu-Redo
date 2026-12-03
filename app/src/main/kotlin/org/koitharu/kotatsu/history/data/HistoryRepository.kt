@@ -5,6 +5,7 @@ import dagger.Reusable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import org.koitharu.kotatsu.core.db.MAX_QUERY_IDS
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toEntity
 import org.koitharu.kotatsu.core.db.entity.toManga
@@ -180,10 +181,26 @@ class HistoryRepository @Inject constructor(
 
 	suspend fun getProgress(mangaId: Long, mode: ProgressIndicatorMode): ReadingProgress? {
 		val entity = db.getHistoryDao().find(mangaId) ?: return null
-		val fixedPercent = if (ReadingProgress.isCompleted(entity.percent)) 1f else entity.percent
+		return entity.toReadingProgress(mode)
+	}
+
+	/** [getProgress] of many manga in a query per [MAX_QUERY_IDS]; those not read are not in it. */
+	suspend fun getProgress(mangaIds: Collection<Long>, mode: ProgressIndicatorMode): Map<Long, ReadingProgress> {
+		val dao = db.getHistoryDao()
+		val result = HashMap<Long, ReadingProgress>(mangaIds.size)
+		for (chunk in mangaIds.chunked(MAX_QUERY_IDS)) {
+			for (entity in dao.findByMangaIds(chunk)) {
+				entity.toReadingProgress(mode)?.let { result[entity.mangaId] = it }
+			}
+		}
+		return result
+	}
+
+	private fun HistoryEntity.toReadingProgress(mode: ProgressIndicatorMode): ReadingProgress? {
+		val fixedPercent = if (ReadingProgress.isCompleted(percent)) 1f else percent
 		return ReadingProgress(
 			percent = fixedPercent,
-			totalChapters = entity.chaptersCount,
+			totalChapters = chaptersCount,
 			mode = mode,
 		).takeIf { it.isValid() }
 	}

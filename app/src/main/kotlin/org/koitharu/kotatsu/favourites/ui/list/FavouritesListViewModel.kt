@@ -47,7 +47,12 @@ import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.domain.model.LocalManga
 import kotlinx.coroutines.flow.SharedFlow
 
-private const val PAGE_SIZE = 16
+/**
+ * Favourites are on the device and their badges are looked up a query for the whole page, so a page can hold most
+ * libraries whole: scrolling through them does not stop every couple of screens to load more, and each load (which
+ * builds the list again from the start) is rarely needed.
+ */
+private const val PAGE_SIZE = 500
 
 @HiltViewModel
 class FavouritesListViewModel @Inject constructor(

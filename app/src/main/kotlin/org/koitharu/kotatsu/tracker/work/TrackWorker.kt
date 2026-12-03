@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -49,6 +50,7 @@ import org.koitharu.kotatsu.core.exceptions.CloudFlareException
 import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler
 import org.koitharu.kotatsu.core.model.ids
 import org.koitharu.kotatsu.core.nav.AppRouter
+import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.TrackerDownloadStrategy
@@ -69,6 +71,7 @@ import org.koitharu.kotatsu.parsers.util.toIntUp
 import org.koitharu.kotatsu.settings.work.PeriodicWorkScheduler
 import org.koitharu.kotatsu.tracker.domain.CheckNewChaptersUseCase
 import org.koitharu.kotatsu.tracker.domain.GetTracksUseCase
+import org.koitharu.kotatsu.tracker.domain.SourceHealth
 import org.koitharu.kotatsu.tracker.domain.StaleTracksUseCase
 import org.koitharu.kotatsu.tracker.domain.model.MangaTracking
 import org.koitharu.kotatsu.tracker.domain.model.MangaUpdates
@@ -97,6 +100,7 @@ class TrackWorker @AssistedInject constructor(
 	private val storageManagerLazy: Lazy<LocalStorageManager>,
 	private val mangaDataRepositoryLazy: Lazy<MangaDataRepository>,
 	private val staleTracksUseCaseLazy: Lazy<StaleTracksUseCase>,
+	private val networkState: NetworkState,
 ) : CoroutineWorker(context, workerParams) {
 
 	private val notificationManager by lazy { NotificationManagerCompat.from(applicationContext) }
@@ -179,11 +183,16 @@ class TrackWorker @AssistedInject constructor(
 	@CheckResult
 	private suspend fun checkUpdatesAsync(tracks: List<MangaTracking>): List<NotificationInfo> {
 		val semaphore = Semaphore(MAX_PARALLELISM)
+		val sourceHealth = SourceHealth(settings.favoritesBrokenSources) { networkState.value }
 		return channelFlow {
 			for (track in tracks) {
 				launch {
-					semaphore.withPermit {
-						send(
+					val source = track.manga.source
+					// Before taking a slot: waiting on another manga of the source must not hold one
+					val updates = if (sourceHealth.shouldSkip(source)) {
+						checkNewChaptersUseCase.skipBrokenSource(track)
+					} else {
+						semaphore.withPermit {
 							runCatchingCancellable {
 								checkNewChaptersUseCase.invoke(track)
 							}.getOrElse { error ->
@@ -191,10 +200,16 @@ class TrackWorker @AssistedInject constructor(
 									manga = track.manga,
 									error = error,
 								)
-							},
-						)
+							}
+						}.also { sourceHealth.report(source, it) }
 					}
+					send(updates)
 				}
+			}
+		}.onCompletion { error ->
+			if (error == null) {
+				// The sources found broken are skipped by the next runs, and hidden with broken sources
+				sourceHealth.result()?.let { settings.favoritesBrokenSources = it }
 			}
 		}.onEachIndexed { index, it ->
 			if (applicationContext.checkNotificationPermission(WORKER_CHANNEL_ID)) {

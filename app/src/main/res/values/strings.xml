@@ -93,6 +93,7 @@
     <string name="sources_check_broken">%1$d of %2$d sources of your favourites are not working:</string>
     <string name="sources_check_need_action">These need a captcha or a sign-in. Open them once in the app to fix them:</string>
     <string name="hide_them">Hide them</string>
+    <string name="sources_check_not_saved">Most sources failed at once, which is more likely your connection than the sites. Nothing was hidden: try again later.</string>
     <string name="merge_keep_which">Keep which copy?</string>
     <string name="merging">Merging…</string>
     <string name="duplicates_merged">Duplicates merged</string>

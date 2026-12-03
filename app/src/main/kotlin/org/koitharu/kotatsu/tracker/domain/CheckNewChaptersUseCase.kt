@@ -90,6 +90,17 @@ class CheckNewChaptersUseCase @Inject constructor(
 		}.isSuccess
 	}
 
+	/**
+	 * Records [track] as checked and failed without trying it, its source being broken: so it waits its turn like the
+	 * others, rather than coming first in every run as the one checked longest ago.
+	 */
+	suspend fun skipBrokenSource(track: MangaTracking): MangaUpdates.Failure = mutex.withLock(track.manga.id) {
+		MangaUpdates.Failure(
+			manga = track.manga,
+			error = SourceBrokenException(track.manga.source.name),
+		).also { repository.saveUpdates(it) }
+	}
+
 	private suspend fun invokeImpl(track: MangaTracking): MangaUpdates = runCatchingCancellable {
 		val details = getFullManga(track.manga)
 		val history = historyRepository.getOne(track.manga)

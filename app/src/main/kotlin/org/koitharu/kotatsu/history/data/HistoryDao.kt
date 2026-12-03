@@ -129,6 +129,10 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
 	@Query("SELECT * FROM history WHERE manga_id = :id AND deleted_at = 0")
 	abstract suspend fun find(id: Long): HistoryEntity?
 
+	/** [find] for many at once; at most MAX_QUERY_IDS ids. */
+	@Query("SELECT * FROM history WHERE manga_id IN (:ids) AND deleted_at = 0")
+	abstract suspend fun findByMangaIds(ids: Collection<Long>): List<HistoryEntity>
+
 	@Query("SELECT * FROM history WHERE manga_id = :id AND deleted_at = 0")
 	abstract fun observe(id: Long): Flow<HistoryEntity?>
 

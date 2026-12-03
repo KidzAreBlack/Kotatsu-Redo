@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.tracker.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.RawQuery
@@ -58,6 +59,15 @@ abstract class TracksDao : MangaQueryBuilder.ConditionCallback {
 
 	@Query("SELECT IFNULL(chapters_new,0) FROM tracks WHERE manga_id = :mangaId")
 	abstract suspend fun findNewChapters(mangaId: Long): Int
+
+	/** [findNewChapters] for many at once, those with any; at most MAX_QUERY_IDS ids. */
+	@Query("SELECT manga_id, chapters_new FROM tracks WHERE manga_id IN (:ids) AND chapters_new > 0")
+	abstract suspend fun findNewChaptersCounts(ids: Collection<Long>): List<NewChaptersCount>
+
+	data class NewChaptersCount(
+		@ColumnInfo(name = "manga_id") val mangaId: Long,
+		@ColumnInfo(name = "chapters_new") val count: Int,
+	)
 
 	@Query("SELECT COUNT(*) FROM tracks")
 	abstract suspend fun getTracksCount(): Int
