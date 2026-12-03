@@ -66,6 +66,7 @@ import org.koitharu.kotatsu.download.ui.dialog.DownloadDialogFragment
 import org.koitharu.kotatsu.download.ui.list.DownloadsActivity
 import org.koitharu.kotatsu.favourites.ui.FavouritesActivity
 import org.koitharu.kotatsu.favourites.ui.categories.FavouriteCategoriesActivity
+import org.koitharu.kotatsu.favourites.ui.duplicates.FavouriteDuplicatesActivity
 import org.koitharu.kotatsu.favourites.ui.categories.edit.FavouritesCategoryEditActivity
 import org.koitharu.kotatsu.favourites.ui.categories.select.FavoriteDialog
 import org.koitharu.kotatsu.filter.ui.FilterCoordinator
@@ -145,6 +146,17 @@ class AppRouter private constructor(
 
     fun openDetails(manga: Manga) {
         startActivity(detailsIntent(contextOrNull() ?: return, manga))
+    }
+
+    /**
+     * Opens [manga] as an alternative to [progressFrom]: while it has no history of its own, it offers to continue
+     * from the chapter that one was left at.
+     */
+    fun openDetails(manga: Manga, progressFrom: Manga) {
+        startActivity(
+            detailsIntent(contextOrNull() ?: return, manga)
+                .putExtra(KEY_PROGRESS_FROM, progressFrom.id),
+        )
     }
 
     fun openDetails(mangaId: Long) {
@@ -258,6 +270,8 @@ class AppRouter private constructor(
     }
 
     fun openFavoriteCategories() = startActivity(FavouriteCategoriesActivity::class.java)
+
+    fun openFavouriteDuplicates() = startActivity(FavouriteDuplicatesActivity::class.java)
 
     fun openFavoriteCategoryEdit(categoryId: Long) {
         startActivity(
@@ -853,6 +867,7 @@ class AppRouter private constructor(
         const val KEY_MANGA_LIST = "manga_list"
         const val KEY_PAGES = "pages"
         const val KEY_PREVIEW = "preview"
+        const val KEY_PROGRESS_FROM = "progress_from"
         const val KEY_QUERY = "query"
         const val KEY_READER_MODE = "reader_mode"
         const val KEY_SORT_ORDER = "sort_order"

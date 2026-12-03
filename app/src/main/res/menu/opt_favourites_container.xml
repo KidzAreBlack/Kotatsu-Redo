@@ -8,4 +8,9 @@
 		android:title="@string/favourites_categories"
 		android:titleCondensed="@string/categories" />
 
+	<item
+		android:id="@+id/action_duplicates"
+		android:orderInCategory="49"
+		android:title="@string/show_duplicates" />
+
 </menu>

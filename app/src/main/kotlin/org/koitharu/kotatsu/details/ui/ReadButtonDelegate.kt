@@ -22,6 +22,7 @@ import com.google.android.material.button.MaterialSplitButton
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.combine
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.ReaderIntent
@@ -30,6 +31,7 @@ import org.koitharu.kotatsu.core.util.ext.getThemeResId
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.setProgressIcon
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
+import org.koitharu.kotatsu.reader.ui.ReaderState
 
 class ReadButtonDelegate(
 	private val splitButton: MaterialSplitButton,
@@ -55,6 +57,7 @@ class ReadButtonDelegate(
 	override fun onMenuItemClick(item: MenuItem): Boolean {
 		when (item.itemId) {
 			R.id.action_incognito -> openReader(isIncognitoMode = true)
+			R.id.action_resume_borrowed -> resumeBorrowed()
 			R.id.action_forget -> viewModel.removeFromHistory()
 			R.id.action_download -> {
 				router.showDownloadDialog(
@@ -108,6 +111,29 @@ class ReadButtonDelegate(
 		menu.findItem(R.id.action_incognito)?.isVisible = !history.isIncognitoMode
 		menu.findItem(R.id.action_forget)?.isVisible = history.history != null
 		menu.findItem(R.id.action_download)?.isVisible = viewModel.getMangaOrNull()?.isLocal == false
+		val borrowed = viewModel.borrowedProgress.value
+		menu.findItem(R.id.action_resume_borrowed)?.let { item ->
+			item.isVisible = borrowed != null
+			if (borrowed != null) {
+				item.title = context.getString(
+					R.string.resume_from_source,
+					borrowed.source.getTitle(context),
+					borrowed.chapter.numberString() ?: borrowed.chapter.title.orEmpty(),
+				)
+			}
+		}
+	}
+
+	/** Reads on from the chapter the series was left at on the source this manga was found as an alternative for. */
+	private fun resumeBorrowed() {
+		val manga = viewModel.getMangaOrNull() ?: return
+		val borrowed = viewModel.borrowedProgress.value ?: return
+		router.openReader(
+			ReaderIntent.Builder(context)
+				.manga(manga)
+				.state(ReaderState(chapterId = borrowed.chapter.id, page = 0, scroll = 0))
+				.build(),
+		)
 	}
 
 	private fun openReader(isIncognitoMode: Boolean) {

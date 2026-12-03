@@ -125,7 +125,7 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 			R.id.button_migrate -> if (item.isMigrationEnabled && item.chaptersCount > 0) {
 				confirmMigration(item.manga)
 			}
-			else -> router.openDetails(item.manga)
+			else -> router.openDetails(item.manga, progressFrom = viewModel.manga)
 		}
 	}
 

@@ -23,6 +23,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.bookmarks.domain.BookmarksRepository
 import org.koitharu.kotatsu.core.model.getPreferredBranch
 import org.koitharu.kotatsu.core.model.isNsfw
+import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.MangaIntent
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ListMode
@@ -32,6 +33,8 @@ import org.koitharu.kotatsu.core.ui.util.ReversibleHandle
 import org.koitharu.kotatsu.core.util.ext.call
 import org.koitharu.kotatsu.core.util.ext.computeSize
 import org.koitharu.kotatsu.details.data.MangaDetails
+import org.koitharu.kotatsu.details.domain.BorrowedProgress
+import org.koitharu.kotatsu.details.domain.BorrowedProgressUseCase
 import org.koitharu.kotatsu.details.domain.BranchComparator
 import org.koitharu.kotatsu.details.domain.DetailsInteractor
 import org.koitharu.kotatsu.details.domain.DetailsLoadUseCase
@@ -78,6 +81,7 @@ class DetailsViewModel @Inject constructor(
 	private val detailsLoadUseCase: DetailsLoadUseCase,
 	private val progressUpdateUseCase: ProgressUpdateUseCase,
 	private val readingTimeUseCase: ReadingTimeUseCase,
+	private val borrowedProgressUseCase: BorrowedProgressUseCase,
 	private val pagePreloader: PagePreloader,
 	statsRepository: StatsRepository,
 	private val dismisser: MangaDismisser,
@@ -105,6 +109,24 @@ class DetailsViewModel @Inject constructor(
 			readingState.value = h?.let(::ReaderState)
 		}.withErrorHandling()
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, null)
+
+	/** The manga this one was opened as an alternative to, to offer resuming where that one was left. */
+	private val progressFromId: Long = savedStateHandle[AppRouter.KEY_PROGRESS_FROM] ?: MangaIntent.ID_NONE
+
+	/** Where the series was left as [progressFromId], while this manga has not been read itself. */
+	val borrowedProgress: StateFlow<BorrowedProgress?> =
+		if (progressFromId == MangaIntent.ID_NONE || progressFromId == mangaId) {
+			MutableStateFlow(null)
+		} else {
+			combine(history, mangaDetails, selectedBranch) { own, details, branch ->
+				if (own != null || details == null || details.allChapters.isEmpty()) {
+					null
+				} else {
+					borrowedProgressUseCase(progressFromId, details.toManga(), branch)
+				}
+			}.withErrorHandling()
+				.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, null)
+		}
 
 	val favouriteCategories = interactor.observeFavourite(mangaId)
 		.withErrorHandling()

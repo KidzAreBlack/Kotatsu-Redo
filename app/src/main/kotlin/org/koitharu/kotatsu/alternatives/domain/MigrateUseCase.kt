@@ -77,7 +77,7 @@ constructor(
 		Log.d(TAG, "Migration stage=store_target target=${newDetails.debugRef()} chapters=${newDetails.chapters?.size ?: 0}")
 		mangaDataRepository.storeManga(newDetails, replaceExisting = true)
 		Log.d(TAG, "Migration stage=database_transaction oldId=${oldDetails.id} targetId=${newDetails.id}")
-		database.withTransaction {
+		val newHistory = database.withTransaction {
 			// replace favorites
 			Log.d(TAG, "Migration stage=favorites oldId=${oldDetails.id} targetId=${newDetails.id}")
 			val favoritesDao = database.getFavouritesDao()
@@ -129,13 +129,18 @@ constructor(
 				tracksDao.delete(oldDetails.id)
 				tracksDao.upsert(newTrack)
 			}
-			// scrobbling
-			Log.d(TAG, "Migration stage=scrobbling oldId=${oldDetails.id} targetId=${newDetails.id}")
-			for (scrobbler in scrobblers) {
-				if (!scrobbler.isEnabled) {
-					continue
-				}
-				val prevInfo = scrobbler.getScrobblingInfoOrNull(oldDetails.id) ?: continue
+			newHistory
+		}
+		// Scrobbling talks to the scrobbler's server: outside the transaction, so the database is not held while
+		// waiting on the network, and per scrobbler, so one that fails (offline, expired sign-in) neither undoes
+		// the migration above nor stops the others. Its link can be set again from the details screen.
+		Log.d(TAG, "Migration stage=scrobbling oldId=${oldDetails.id} targetId=${newDetails.id}")
+		for (scrobbler in scrobblers) {
+			if (!scrobbler.isEnabled) {
+				continue
+			}
+			runCatchingCancellable {
+				val prevInfo = scrobbler.getScrobblingInfoOrNull(oldDetails.id) ?: return@runCatchingCancellable
 				scrobbler.unregisterScrobbling(oldDetails.id)
 				scrobbler.linkManga(newDetails.id, prevInfo.targetId)
 				scrobbler.updateScrobblingInfo(
@@ -155,6 +160,8 @@ constructor(
 						chapterId = newHistory.chapterId,
 					)
 				}
+			}.onFailure { e ->
+				Log.w(TAG, "Migration: scrobbling not carried over by ${scrobbler.scrobblerService}", e)
 			}
 		}
 		Log.d(TAG, "Migration stage=progress_update target=${newManga.debugRef()}")
