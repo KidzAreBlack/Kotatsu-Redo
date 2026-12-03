@@ -1,5 +1,7 @@
 package org.koitharu.kotatsu.backups.ui
 
+import org.koitharu.kotatsu.backups.domain.RestoreCheck
+import org.koitharu.kotatsu.backups.domain.BackupSection
 import android.content.Context
 import android.net.Uri
 import androidx.core.app.NotificationChannelCompat
@@ -35,9 +37,14 @@ abstract class BaseBackupRestoreService : CoroutineIntentService() {
 		showResultNotification(null, CompositeResult.failure(error))
 	}
 
+	/**
+	 * @param checks after a restore, what of the backup is now in the app: shown expanded, with the titles of
+	 * anything missing, so the user can see whether everything came back
+	 */
 	protected fun IntentJobContext.showResultNotification(
 		fileUri: Uri?,
 		result: CompositeResult,
+		checks: List<RestoreCheck>? = null,
 	) {
 		if (!applicationContext.checkNotificationPermission(CHANNEL_ID)) {
 			return
@@ -87,6 +94,17 @@ abstract class BaseBackupRestoreService : CoroutineIntentService() {
 					.setSmallIcon(R.drawable.ic_stat_done)
 			}
 		}
+		if (isRestoreService && !checks.isNullOrEmpty() && !result.isAllFailed) {
+			if (checks.any { it.missing.isNotEmpty() }) {
+				notification.setContentText(getString(R.string.restore_check_some_missing))
+			}
+			// Not setBigText: that repeats the text as the summary, and this one is many lines
+			notification.setStyle(
+				NotificationCompat.BigTextStyle()
+					.bigText(formatChecks(checks))
+					.setBigContentTitle(getString(R.string.restoring_backup)),
+			)
+		}
 		notification.setContentIntent(
 			PendingIntentCompat.getActivity(
 				applicationContext,
@@ -111,6 +129,26 @@ abstract class BaseBackupRestoreService : CoroutineIntentService() {
 		notificationManager.notify(notificationTag, startId, notification.build())
 	}
 
+	/** A line per section: all of it restored, or how much and the titles of what is missing. */
+	private fun formatChecks(checks: List<RestoreCheck>): String = checks.joinToString(separator = "\n") { check ->
+		val name = getString(check.section.checkTitleResId())
+		if (check.missing.isEmpty()) {
+			getString(R.string.restore_check_ok, name, check.total)
+		} else {
+			val titles = check.missing.take(MAX_MISSING_TITLES).joinToString(", ") +
+				if (check.missing.size > MAX_MISSING_TITLES) "…" else ""
+			getString(R.string.restore_check_missing, name, check.restored, check.total, titles)
+		}
+	}
+
+	private fun BackupSection.checkTitleResId(): Int = when (this) {
+		BackupSection.HISTORY -> R.string.history
+		BackupSection.CATEGORIES -> R.string.favourites_categories
+		BackupSection.FAVOURITES -> R.string.favourites
+		BackupSection.BOOKMARKS -> R.string.bookmarks
+		else -> R.string.backup_restore
+	}
+
 	protected fun NotificationCompat.Builder.setBigText(title: String, text: CharSequence) = setStyle(
 		NotificationCompat.BigTextStyle()
 			.bigText(text)
@@ -121,6 +159,9 @@ abstract class BaseBackupRestoreService : CoroutineIntentService() {
 	companion object {
 
 		const val CHANNEL_ID = "backup_restore"
+
+		/** Titles of missing items named per section; the rest are counted. */
+		private const val MAX_MISSING_TITLES = 10
 
 		fun createNotificationChannel(context: Context) {
 			val channel = NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_HIGH)

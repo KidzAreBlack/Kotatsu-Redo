@@ -78,7 +78,17 @@ class RestoreService : BaseBackupRestoreService() {
 				throw BadBackupFormatException(e)
 			}
 			progressUpdateJob?.cancelAndJoin()
-			showResultNotification(source, result)
+			// Read the backup again and look for each item, to show what, if anything, did not come back
+			val checks = if (result.isAllFailed) {
+				null
+			} else {
+				runCatchingCancellable {
+					ZipInputStream(contentResolver.openInputStream(source)).use { input ->
+						repository.verifyRestore(input, sections)
+					}
+				}.onFailure { it.printStackTraceDebug() }.getOrNull()
+			}
+			showResultNotification(source, result, checks)
 			// A restore can bring back AsuraComic entries saved under old links, which were otherwise merged only at
 			// the next start. Outside this service, which is done: merging can take a while, a request per series.
 			processLifecycleScope.launch(Dispatchers.Default) {

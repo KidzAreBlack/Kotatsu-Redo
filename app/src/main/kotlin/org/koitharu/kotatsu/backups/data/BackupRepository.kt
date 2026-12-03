@@ -32,6 +32,7 @@ import org.koitharu.kotatsu.backups.data.model.ScrobblingBackup
 import org.koitharu.kotatsu.backups.data.model.SourceBackup
 import org.koitharu.kotatsu.backups.data.model.StatisticBackup
 import org.koitharu.kotatsu.backups.domain.BackupSection
+import org.koitharu.kotatsu.backups.domain.RestoreCheck
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.CompositeResult
@@ -274,6 +275,76 @@ class BackupRepository @Inject constructor(
         }
         progress?.emit(commonProgress)
         return result
+    }
+
+    /**
+     * What of [sections] of the backup in [input] is in the app now, read again after restoring it: categories,
+     * favourites (in their category), history and bookmarks, the things a user would miss. Settings and the rest
+     * have no items to count, and their errors are reported by the restore itself.
+     */
+    suspend fun verifyRestore(input: ZipInputStream, sections: Set<BackupSection>): List<RestoreCheck> {
+        val checks = ArrayList<RestoreCheck>()
+        var entry = input.nextEntry
+        while (entry != null) {
+            val section = BackupSection.of(entry)
+            if (section != null && section in sections) {
+                when (section) {
+                    BackupSection.CATEGORIES -> {
+                        val present = database.getFavouriteCategoriesDao().findAll().mapTo(HashSet()) { it.categoryId }
+                        checks += input.readJsonArray<CategoryBackup>(serializer()).check(section) {
+                            if (it.categoryId in present) null else it.title
+                        }
+                    }
+
+                    BackupSection.FAVOURITES -> {
+                        val dao = database.getFavouritesDao()
+                        val byCategory = HashMap<Long, Set<Long>>()
+                        checks += input.readJsonArray<FavouriteBackup>(serializer()).check(section) {
+                            val present = byCategory.getOrPut(it.categoryId) { dao.findMangaIds(it.categoryId).toHashSet() }
+                            if (it.mangaId in present) null else it.manga.title
+                        }
+                    }
+
+                    BackupSection.HISTORY -> {
+                        val present = database.getHistoryDao().findAllIds().toHashSet()
+                        checks += input.readJsonArray<HistoryBackup>(serializer()).check(section) {
+                            if (it.mangaId in present) null else it.manga.title
+                        }
+                    }
+
+                    BackupSection.BOOKMARKS -> {
+                        val dao = database.getBookmarksDao()
+                        var total = 0
+                        val missing = ArrayList<String>()
+                        for (item in input.readJsonArray<BookmarkBackup>(serializer())) {
+                            for (bookmark in item.bookmarks) {
+                                total++
+                                if (dao.find(bookmark.pageId) == null) {
+                                    missing += item.manga.title
+                                }
+                            }
+                        }
+                        checks += RestoreCheck(section, total, missing.distinct())
+                    }
+
+                    else -> Unit
+                }
+            }
+            input.closeEntry()
+            entry = input.nextEntry
+        }
+        return checks
+    }
+
+    /** Counts the items, and names those [missingName] says are not in the app. */
+    private inline fun <T> Sequence<T>.check(section: BackupSection, missingName: (T) -> String?): RestoreCheck {
+        var total = 0
+        val missing = ArrayList<String>()
+        for (item in this) {
+            total++
+            missingName(item)?.let { missing += it }
+        }
+        return RestoreCheck(section, total, missing)
     }
 
     private suspend fun <T> ZipOutputStream.writeJsonArray(

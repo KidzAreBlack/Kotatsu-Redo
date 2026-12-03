@@ -81,6 +81,9 @@
     <string name="show_duplicates">Show duplicates</string>
     <string name="no_duplicates_found">No duplicates in your favourites</string>
     <string name="merge">Merge</string>
+    <string name="restore_check_ok">✓ %1$s: all %2$d restored</string>
+    <string name="restore_check_missing">⚠ %1$s: %2$d of %3$d restored. Missing: %4$s</string>
+    <string name="restore_check_some_missing">Restored, but some items are missing. Expand to see which.</string>
     <string name="hide_unavailable_sources">Hide broken sources</string>
     <string name="merge_keep_which">Keep which copy?</string>
     <string name="merging">Merging…</string>
