@@ -1,7 +1,5 @@
 package org.koitharu.kotatsu.favourites.data
 
-import org.koitharu.kotatsu.tracker.data.TrackEntity
-import org.koitharu.kotatsu.core.model.LocalMangaSource
 import android.database.DatabaseUtils.sqlEscapeString
 import androidx.room.Dao
 import androidx.room.Insert
@@ -21,12 +19,14 @@ import org.koitharu.kotatsu.core.db.MangaQueryBuilder
 import org.koitharu.kotatsu.core.db.sourceCondition
 import org.koitharu.kotatsu.core.db.TABLE_FAVOURITES
 import org.koitharu.kotatsu.core.db.entity.MangaWithTags
+import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.core.parser.bundle.ActiveParsers
 import org.koitharu.kotatsu.favourites.domain.model.Cover
 import org.koitharu.kotatsu.list.domain.ListFilterOption
 import org.koitharu.kotatsu.search.domain.ScreenFilterLog
 import org.koitharu.kotatsu.list.domain.ListSortOrder
 import org.koitharu.kotatsu.list.domain.ReadingProgress.Companion.PROGRESS_COMPLETED
+import org.koitharu.kotatsu.tracker.data.TrackEntity
 
 @Dao
 abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
@@ -364,9 +364,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 	 * A downloaded manga is always kept: it can be read whatever became of its source.
 	 */
 	private fun availableSourcesCondition(): String {
-		val working = ActiveParsers.workingSources.joinToString(separator = ",") { sqlEscapeString(it.name) }
-		val workingClause = if (working.isEmpty()) "" else "manga.source IN ($working) OR "
-		val knownSource = "(" + workingClause +
+		val knownSource = "(" + WorkingSourcesClause.get() +
 			"manga.source = ${sqlEscapeString(LocalMangaSource.name)} OR " +
 			"manga.source LIKE 'content:%')"
 		val lastCheckFailed = "EXISTS(SELECT * FROM tracks WHERE tracks.manga_id = favourites.manga_id " +
@@ -385,5 +383,28 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 				transform = { sqlEscapeString(it.name) },
 			)
 		return sources.takeUnless { it == "manga.source IN ()" } ?: "0"
+	}
+}
+
+/**
+ * `manga.source IN (...) OR ` for the working sources, or nothing if there are none: about a thousand names, built
+ * once per set of parsers rather than each time the favourites query is, which is every page loaded while scrolling.
+ */
+private object WorkingSourcesClause {
+
+	@Volatile
+	private var cached: Pair<Int, String>? = null
+
+	fun get(): String {
+		val generation = ActiveParsers.generation
+		cached?.let { (cachedGeneration, clause) ->
+			if (cachedGeneration == generation) {
+				return clause
+			}
+		}
+		val names = ActiveParsers.workingSources.joinToString(separator = ",") { sqlEscapeString(it.name) }
+		val clause = if (names.isEmpty()) "" else "manga.source IN ($names) OR "
+		cached = generation to clause
+		return clause
 	}
 }

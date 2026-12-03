@@ -6,8 +6,8 @@ import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.alternatives.domain.MergeLegacyAsuraEntriesUseCase
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
-import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.suggestions.ui.SuggestionsWorker
 import org.koitharu.kotatsu.tracker.domain.TrackerUnstuckMigrationUseCase
 import org.koitharu.kotatsu.sync.domain.SyncController

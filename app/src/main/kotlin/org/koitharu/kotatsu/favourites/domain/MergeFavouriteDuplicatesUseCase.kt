@@ -21,12 +21,11 @@ class MergeFavouriteDuplicatesUseCase @Inject constructor(
 
 	/**
 	 * Merges [others] into [keep], one by one; one that fails (offline, say) is left as it is and the rest go on.
-	 * @return how many could not be merged, and the first error, if any
+	 * @return why the first that failed could not be merged, or null if all were
 	 */
-	suspend fun merge(keep: Manga, others: Collection<Manga>): MergeResult {
+	suspend fun merge(keep: Manga, others: Collection<Manga>): Throwable? {
 		// Stored chapters, when there are: the ids history points at, and no request needed to know them
 		val target = mangaDataRepository.findMangaById(keep.id, withChapters = true) ?: keep
-		var failed = 0
 		var firstError: Throwable? = null
 		for (other in others) {
 			if (other.id == keep.id) {
@@ -36,13 +35,10 @@ class MergeFavouriteDuplicatesUseCase @Inject constructor(
 				val old = mangaDataRepository.findMangaById(other.id, withChapters = true) ?: other
 				migrateUseCase(old, target, keepNewerTargetHistory = true)
 			}.onFailure { e ->
-				failed++
-				if (firstError == null) {
-					firstError = e
-				}
+				firstError = firstError ?: e
 			}
 		}
-		return MergeResult(failed, firstError)
+		return firstError
 	}
 
 	/**
@@ -65,10 +61,4 @@ class MergeFavouriteDuplicatesUseCase @Inject constructor(
 data class MergePlan(
 	val keep: Manga,
 	val others: List<Manga>,
-)
-
-/** [failed] copies could not be merged; [error] is why the first of them could not. */
-data class MergeResult(
-	val failed: Int,
-	val error: Throwable?,
 )

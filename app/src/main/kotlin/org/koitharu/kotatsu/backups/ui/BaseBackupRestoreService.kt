@@ -1,7 +1,5 @@
 package org.koitharu.kotatsu.backups.ui
 
-import org.koitharu.kotatsu.backups.domain.RestoreCheck
-import org.koitharu.kotatsu.backups.domain.BackupSection
 import android.content.Context
 import android.net.Uri
 import androidx.core.app.NotificationChannelCompat
@@ -10,6 +8,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
 import androidx.core.app.ShareCompat
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.backups.domain.BackupSection
+import org.koitharu.kotatsu.backups.domain.RestoreCheck
 import org.koitharu.kotatsu.core.ErrorReporterReceiver
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.ui.CoroutineIntentService

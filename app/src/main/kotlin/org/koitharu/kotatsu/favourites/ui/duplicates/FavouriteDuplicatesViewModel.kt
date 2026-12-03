@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
@@ -26,7 +28,6 @@ import org.koitharu.kotatsu.core.util.ext.call
 import org.koitharu.kotatsu.favourites.domain.FindFavouriteDuplicatesUseCase
 import org.koitharu.kotatsu.favourites.domain.MergeFavouriteDuplicatesUseCase
 import org.koitharu.kotatsu.favourites.domain.MergePlan
-import org.koitharu.kotatsu.favourites.domain.MergeResult
 import org.koitharu.kotatsu.history.data.HistoryRepository
 import org.koitharu.kotatsu.list.domain.MangaListMapper
 import org.koitharu.kotatsu.list.ui.MangaListViewModel
@@ -61,6 +62,9 @@ class FavouriteDuplicatesViewModel @Inject constructor(
 	/** The series favourited more than once, null until loaded. */
 	private val groups: StateFlow<List<List<Manga>>?> = findDuplicates.observe()
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, null)
+
+	/** A second tap on Merge while one runs waits for it, rather than merging the same copies at once. */
+	private val mergeLock = Mutex()
 
 	/** The merges "merge all" would make, waiting for the user to confirm them. */
 	val onMergeAllPlanned = MutableEventFlow<List<MergePlan>>()
@@ -124,7 +128,9 @@ class FavouriteDuplicatesViewModel @Inject constructor(
 
 	fun merge(keep: Manga, others: List<Manga>) {
 		launchLoadingJob(Dispatchers.Default) {
-			report(mergeDuplicates.merge(keep, others))
+			mergeLock.withLock {
+				report(mergeDuplicates.merge(keep, others))
+			}
 		}
 	}
 
@@ -138,19 +144,17 @@ class FavouriteDuplicatesViewModel @Inject constructor(
 
 	fun mergeAll(plans: List<MergePlan>) {
 		launchLoadingJob(Dispatchers.Default) {
-			var failed = 0
-			var error: Throwable? = null
-			for (plan in plans) {
-				val result = mergeDuplicates.merge(plan.keep, plan.others)
-				failed += result.failed
-				error = error ?: result.error
+			mergeLock.withLock {
+				var error: Throwable? = null
+				for (plan in plans) {
+					error = mergeDuplicates.merge(plan.keep, plan.others) ?: error
+				}
+				report(error)
 			}
-			report(MergeResult(failed, error))
 		}
 	}
 
-	private fun report(result: MergeResult) {
-		val error = result.error
+	private fun report(error: Throwable?) {
 		if (error != null) {
 			// The ones that could be merged are; the list shows what is left
 			errorEvent.call(error)

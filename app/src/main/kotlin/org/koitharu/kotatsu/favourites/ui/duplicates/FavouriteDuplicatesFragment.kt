@@ -82,8 +82,11 @@ class FavouriteDuplicatesFragment : MangaListFragment() {
 		// Merging can take a while: each copy may need its chapters loaded from the source
 		if (isLoading) {
 			if (mergingSnackbar == null) {
-				mergingSnackbar = Snackbar.make(requireViewBinding().recyclerView, R.string.merging, Snackbar.LENGTH_INDEFINITE)
-					.also { it.show() }
+				mergingSnackbar = Snackbar.make(
+					requireViewBinding().recyclerView,
+					R.string.merging,
+					Snackbar.LENGTH_INDEFINITE,
+				).also { it.show() }
 			}
 		} else {
 			mergingSnackbar?.dismiss()
