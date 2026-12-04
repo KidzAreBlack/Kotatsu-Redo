@@ -102,12 +102,17 @@ constructor(
 			val tracksDao = database.getTracksDao()
 			val oldTrack = tracksDao.find(oldDetails.id)
 			if (oldTrack != null) {
-				val lastChapter = newDetails.chapters?.lastOrNull()
+				// The new chapters not read yet stay new: as many of the newest on the target as the old copy had
+				// (or the target itself, merging two copies), rather than all taken as seen
+				val chapters = newDetails.chapters.orEmpty()
+				val unread = maxOf(oldTrack.newChapters, tracksDao.find(newDetails.id)?.newChapters ?: 0)
+					.coerceIn(0, chapters.size)
+				val lastChapter = chapters.getOrNull(chapters.lastIndex - unread)
 				val newTrack =
 					TrackEntity(
 						mangaId = newDetails.id,
 						lastChapterId = lastChapter?.id ?: 0L,
-						newChapters = 0,
+						newChapters = unread,
 						lastCheckTime = System.currentTimeMillis(),
 						lastChapterDate = lastChapter?.uploadDate ?: 0L,
 						lastResult = TrackEntity.RESULT_EXTERNAL_MODIFICATION,
