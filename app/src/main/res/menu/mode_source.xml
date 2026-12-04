@@ -39,4 +39,10 @@
 		android:icon="@drawable/ic_settings"
 		android:title="@string/settings"
 		app:showAsAction="ifRoom|withText" />
+
+	<item
+		android:id="@+id/action_select_all"
+		android:icon="?actionModeSelectAllDrawable"
+		android:title="@android:string/selectAll"
+		app:showAsAction="ifRoom|withText" />
 </menu>
