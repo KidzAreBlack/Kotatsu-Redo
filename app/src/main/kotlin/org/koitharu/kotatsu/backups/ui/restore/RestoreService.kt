@@ -91,9 +91,11 @@ class RestoreService : BaseBackupRestoreService() {
 			showResultNotification(source, result, checks)
 			// A restore can bring back AsuraComic entries saved under old links, which were otherwise merged only at
 			// the next start. Outside this service, which is done: merging can take a while, a request per series.
+			// Taken out first, so the job holds the use case and not this service, destroyed meanwhile.
+			val mergeAsuraEntries = mergeLegacyAsuraEntries
 			processLifecycleScope.launch(Dispatchers.Default) {
 				runCatchingCancellable {
-					mergeLegacyAsuraEntries()
+					mergeAsuraEntries()
 				}.onFailure { it.printStackTraceDebug() }
 			}
 		}

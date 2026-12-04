@@ -143,6 +143,9 @@ abstract class MangaListFragment :
 	}
 
 	override fun onDestroyView() {
+		// Empties the list, so its items let go of it: a cover still loading (a slow or dead site) holds its item
+		// until the load gives up, and through it, the whole list and its manga, megabytes for a big library
+		requireViewBinding().recyclerView.adapter = null
 		listAdapter = null
 		paginationListener = null
 		selectionController = null
