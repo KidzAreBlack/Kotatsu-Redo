@@ -69,6 +69,10 @@ fun mangaGridItemAD(
 		binding.textViewTitleOverlay.updateLayoutParams<ViewGroup.MarginLayoutParams> {
 			marginEnd = context.resources.getDimensionPixelOffset(R.dimen.card_title_overlay_end)
 		}
+		// ... and the last-read chapter goes above it rather than over its first words
+		binding.textViewChapter.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+			bottomMargin = context.resources.getDimensionPixelOffset(R.dimen.card_chapter_pill_bottom_overlay)
+		}
 	}
 	// Spacing between cards, per theme. The layout's own margin and padding are both replaced here so
 	// there is a single source for the inset rather than two that have to agree.

@@ -68,8 +68,10 @@
 	     room, a heart or a badge count does not, and matching them made the cluster overbearing. -->
 	<dimen name="card_indicator_size_glyph">22dp</dimen>
 	<dimen name="card_indicator_offset">8dp</dimen>
-	<!-- Above the progress ring: its offset + size + 4dp -->
-	<dimen name="card_chapter_pill_bottom">44dp</dimen>
+	<!-- Level with the progress ring: its offset + (ring size - label height) / 2 -->
+	<dimen name="card_chapter_pill_bottom">14dp</dimen>
+	<!-- Above an overlaid title, which can take two lines -->
+	<dimen name="card_chapter_pill_bottom_overlay">60dp</dimen>
 	<!-- Room the overlaid title leaves for the progress ring: ring + offset + 4dp -->
 	<dimen name="card_title_overlay_end">44dp</dimen>
 	<!-- The Explore dismiss button's touch target, in the top-right corner of a cover -->

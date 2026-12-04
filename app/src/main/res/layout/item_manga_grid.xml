@@ -128,13 +128,14 @@
 			android:layout_margin="@dimen/card_indicator_offset"
 			app:progressStyle="?attr/readingProgressStyle" />
 
-		<!-- The chapter last read, when the favourites option for it is on: just above the progress ring -->
+		<!-- Bottom-left: the chapter last read, when the favourites option for it is on, level with the
+		     progress ring opposite. Raised above an overlaid title in MangaGridItemAD. -->
 		<TextView
 			android:id="@+id/textView_chapter"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:layout_gravity="bottom|end"
-			android:layout_marginEnd="@dimen/card_indicator_offset"
+			android:layout_gravity="bottom|start"
+			android:layout_marginStart="@dimen/card_indicator_offset"
 			android:layout_marginBottom="@dimen/card_chapter_pill_bottom"
 			android:background="@drawable/bg_chapter_pill"
 			android:maxLines="1"
