@@ -26,22 +26,28 @@ jobs:
           if [ -z "$DEBUG_KEYSTORE_B64" ]; then
             echo "::warning::No DEBUG_KEYSTORE_B64 secret: this build gets a random key, and will need an uninstall"
           else
-            mkdir -p ~/.android
-            echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            # Kept for signing the APK after the build: the build itself may look for its key elsewhere
+            echo "$DEBUG_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/test.keystore"
           fi
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
       - name: Publish the APK as a release of this fork
         env:
           GH_TOKEN: ${{ github.token }}
-          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           cp "$APK" kotatsu-test.apk
-          # The key the APK is signed with: builds with the same one install over each other as updates
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          # Signed again with the permanent key, whatever key the build used, so every build updates the last
+          if [ -f "$RUNNER_TEMP/test.keystore" ]; then
+            "$APKSIGNER" sign --ks "$RUNNER_TEMP/test.keystore" --ks-pass pass:android \
+              --ks-key-alias androiddebugkey --key-pass pass:android kotatsu-test.apk
+            KEY_NOTE="permanent key"
+          else
+            KEY_NOTE="RANDOM key: needs an uninstall"
+          fi
+          # The key the APK is signed with, read from it: builds with the same one install over each other
           KEY=$("$APKSIGNER" verify --print-certs kotatsu-test.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}' | cut -c1-16)
-          if [ -n "$DEBUG_KEYSTORE_B64" ]; then KEY_NOTE="permanent key"; else KEY_NOTE="RANDOM key: needs an uninstall"; fi
           gh release delete test-build --yes --cleanup-tag || true
           gh release create test-build kotatsu-test.apk \
             --title "Test build ($(git rev-parse --short HEAD)) · key ${KEY}" \
