@@ -106,9 +106,12 @@ class ReadingProgressView @JvmOverloads constructor(
 		}
 		percentAnimator?.cancel()
 		val currentPercent = currentDrawable.percent.coerceAtLeast(0f)
-		progress = value.copy(percent = currentPercent)
+		// The label of the new value at once, only the ring animated to it: the label was set from the old value
+		// and never updated, so a manga read to its end kept "100%" around a ring showing the new chapters
+		progress = value
+		currentDrawable.percent = currentPercent
 		percentAnimator = ValueAnimator.ofFloat(
-			currentDrawable.percent.coerceAtLeast(0f),
+			currentPercent,
 			value.percent,
 		).apply {
 			duration = animationDuration
