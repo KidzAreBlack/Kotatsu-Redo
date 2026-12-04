@@ -106,6 +106,13 @@ class FavouritesListViewModel @Inject constructor(
 		refreshTrigger.value = Any()
 	}
 
+	/** The last-read chapters, when shown, are looked up again: nothing else tells the list they changed. */
+	fun onReturned() {
+		if (settings.isFavoritesLastReadChapterShown) {
+			onRefresh()
+		}
+	}
+
 	override fun onRetry() = Unit
 
 	override fun setFilterOption(option: ListFilterOption, isApplied: Boolean) =

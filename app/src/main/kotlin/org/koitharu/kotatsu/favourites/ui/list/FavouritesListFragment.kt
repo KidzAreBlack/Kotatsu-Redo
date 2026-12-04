@@ -36,6 +36,21 @@ class FavouritesListFragment : MangaListFragment(), PopupMenu.OnMenuItemClickLis
 
 	override fun onScrolledToEnd() = viewModel.requestMoreItems()
 
+	private var wasPaused = false
+
+	override fun onPause() {
+		super.onPause()
+		wasPaused = true
+	}
+
+	override fun onResume() {
+		super.onResume()
+		if (wasPaused) {
+			// Back from a manga or the reader: where it was read to may have changed
+			viewModel.onReturned()
+		}
+	}
+
 	override fun onEmptyActionClick() = viewModel.clearFilter()
 
 	override fun onFilterClick(view: View?) {

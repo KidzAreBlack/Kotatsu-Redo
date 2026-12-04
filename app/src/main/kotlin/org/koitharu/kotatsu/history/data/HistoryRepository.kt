@@ -197,26 +197,42 @@ class HistoryRepository @Inject constructor(
 	}
 
 	/**
-	 * The chapter each of [mangaIds] was last read at, as its number ("85", "85.5") or, unnumbered, its name; those
-	 * not read or whose chapters are not stored are not in it.
+	 * The chapter each of [mangaIds] was last read at, as its number ("85", "85.5") or, unnumbered, its name. When
+	 * that chapter is not among the stored ones (a restored backup, a site that changed its chapter ids, a broken
+	 * source) it is worked out from the progress through the manga instead, and marked as an estimate.
 	 */
-	suspend fun getLastReadChapters(mangaIds: Collection<Long>): Map<Long, String> {
+	suspend fun getLastReadChapters(mangaIds: Collection<Long>): Map<Long, LastReadLabel> {
 		val dao = db.getHistoryDao()
-		val result = HashMap<Long, String>(mangaIds.size)
+		val result = HashMap<Long, LastReadLabel>(mangaIds.size)
 		for (chunk in mangaIds.chunked(MAX_QUERY_IDS)) {
-			for (chapter in dao.findLastReadChapters(chunk)) {
-				val label = if (chapter.number > 0f) {
-					val whole = chapter.number.toLong()
-					if (chapter.number == whole.toFloat()) whole.toString() else chapter.number.toString()
-				} else {
-					chapter.name.trim()
-				}
-				if (label.isNotEmpty()) {
-					result[chapter.mangaId] = label
+			for (row in dao.findLastReadChapters(chunk)) {
+				val label = row.exactLabel()?.let { LastReadLabel(it, isEstimate = false) }
+					?: row.estimatedChapter()?.let { LastReadLabel(it.toString(), isEstimate = true) }
+				if (label != null) {
+					result[row.mangaId] = label
 				}
 			}
 		}
 		return result
+	}
+
+	private fun LastReadChapter.exactLabel(): String? {
+		val number = number
+		return when {
+			number != null && number > 0f -> {
+				val whole = number.toLong()
+				if (number == whole.toFloat()) whole.toString() else number.toString()
+			}
+
+			else -> name?.trim()?.takeUnless { it.isEmpty() }
+		}
+	}
+
+	private fun LastReadChapter.estimatedChapter(): Int? {
+		if (chaptersCount <= 0 || !ReadingProgress.isValid(percent)) {
+			return null
+		}
+		return ceil(percent * chaptersCount).toInt().coerceIn(1, chaptersCount)
 	}
 
 	private fun HistoryEntity.toReadingProgress(mode: ProgressIndicatorMode): ReadingProgress? {
@@ -379,3 +395,8 @@ class HistoryRepository @Inject constructor(
 		const val TITLE_MATCH_THRESHOLD = 0.12f
 	}
 }
+
+data class LastReadLabel(
+	val text: String,
+	val isEstimate: Boolean,
+)

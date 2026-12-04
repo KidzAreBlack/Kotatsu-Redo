@@ -134,10 +134,14 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
 	@Query("SELECT * FROM history WHERE manga_id IN (:ids) AND deleted_at = 0")
 	abstract suspend fun findByMangaIds(ids: Collection<Long>): List<HistoryEntity>
 
-	/** The chapter each of [ids] was last read at, if its chapters are stored; at most MAX_QUERY_IDS ids. */
+	/**
+	 * Where each of [ids] was last read: the chapter, if it is among the stored ones (number and name null otherwise),
+	 * and the progress through the whole manga. At most MAX_QUERY_IDS ids.
+	 */
 	@Query(
-		"SELECT history.manga_id AS manga_id, chapters.number AS number, chapters.name AS name FROM history " +
-			"INNER JOIN chapters ON chapters.manga_id = history.manga_id AND chapters.chapter_id = history.chapter_id " +
+		"SELECT history.manga_id AS manga_id, history.percent AS percent, history.chapters AS chapters_count, " +
+			"chapters.number AS number, chapters.name AS name FROM history " +
+			"LEFT JOIN chapters ON chapters.manga_id = history.manga_id AND chapters.chapter_id = history.chapter_id " +
 			"WHERE history.manga_id IN (:ids) AND history.deleted_at = 0",
 	)
 	abstract suspend fun findLastReadChapters(ids: Collection<Long>): List<LastReadChapter>
@@ -268,6 +272,8 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
 
 data class LastReadChapter(
 	@ColumnInfo(name = "manga_id") val mangaId: Long,
-	@ColumnInfo(name = "number") val number: Float,
-	@ColumnInfo(name = "name") val name: String,
+	@ColumnInfo(name = "percent") val percent: Float,
+	@ColumnInfo(name = "chapters_count") val chaptersCount: Int,
+	@ColumnInfo(name = "number") val number: Float?,
+	@ColumnInfo(name = "name") val name: String?,
 )
