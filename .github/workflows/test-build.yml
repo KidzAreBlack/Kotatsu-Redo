@@ -34,11 +34,16 @@ jobs:
       - name: Publish the APK as a release of this fork
         env:
           GH_TOKEN: ${{ github.token }}
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           cp "$APK" kotatsu-test.apk
+          # The key the APK is signed with: builds with the same one install over each other as updates
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          KEY=$("$APKSIGNER" verify --print-certs kotatsu-test.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}' | cut -c1-16)
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then KEY_NOTE="permanent key"; else KEY_NOTE="RANDOM key: needs an uninstall"; fi
           gh release delete test-build --yes --cleanup-tag || true
           gh release create test-build kotatsu-test.apk \
-            --title "Test build ($(git rev-parse --short HEAD))" \
-            --notes "Debug build of the Asura entry fix, for testing only. Installs next to the normal app as Kotatsu Debug." \
+            --title "Test build ($(git rev-parse --short HEAD)) · key ${KEY}" \
+            --notes "Debug build for testing only. Installs next to the normal app as Kotatsu Dev. Signed with: ${KEY_NOTE} (${KEY}). A build with the same key installs as an update of this one." \
             --prerelease --target "$GITHUB_SHA"
