@@ -53,6 +53,10 @@ fun mangaGridItemAD(
 	if (onDismissClick != null) {
 		binding.buttonDismiss.setTooltipCompat(R.string.not_interested)
 		binding.buttonDismiss.setOnClickListener { onDismissClick(item, it) }
+		// The dismiss button has the top-right corner: the favourite mark goes under it
+		binding.imageViewFavourite.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+			topMargin = context.resources.getDimensionPixelOffset(R.dimen.cover_action_size)
+		}
 	}
 
 	// Backdrop for the overlaid title: a short fade of a heavily darkened theme accent, tall enough
@@ -60,6 +64,12 @@ fun mangaGridItemAD(
 	// draws titles over the artwork shows it, which is the same condition that reveals that title.
 	val isTitleOverCover = binding.textViewTitleOverlay.isVisible
 	binding.viewScrim.isVisible = isTitleOverCover
+	if (isTitleOverCover) {
+		// The progress ring is in the bottom-right corner, over the title's last line
+		binding.textViewTitleOverlay.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+			marginEnd = context.resources.getDimensionPixelOffset(R.dimen.card_title_overlay_end)
+		}
+	}
 	// Spacing between cards, per theme. The layout's own margin and padding are both replaced here so
 	// there is a single source for the inset rather than two that have to agree.
 	val gridSpacing = context.getThemeDimensionPixelOffset(R.attr.mangaGridSpacing)
@@ -91,15 +101,13 @@ fun mangaGridItemAD(
 		itemView.setTooltipCompat(item.getSummary(context))
 		titleView.text = item.title
 		binding.progressView.setProgress(item.progress, PAYLOAD_PROGRESS_CHANGED in payloads)
-		// The dismiss button takes the corner the progress ring would use
-		if (onDismissClick != null) binding.progressView.isVisible = false
 		with(binding.iconsView) {
 			clearIcons()
 			if (item.isPinned) addIcon(R.drawable.ic_pin_small)
 			if (item.isSaved) addIcon(R.drawable.ic_storage)
 			isVisible = iconsCount > 0
 		}
-		// Favourite moved out of the top-left icon strip and into the status cluster opposite it.
+		// Top-left: new chapters and pinned / downloaded; top-right: favourite; bottom-right: progress
 		binding.imageViewFavourite.isVisible = item.isFavorite
 		binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
 		binding.badge.number = item.counter

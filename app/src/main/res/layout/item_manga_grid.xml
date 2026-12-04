@@ -27,48 +27,53 @@
 			tools:ignore="ContentDescription"
 			tools:src="@tools:sample/backgrounds/scenic[5]" />
 
-		<!-- New-chapter count and favourite mark sit together at the top-left, opposite the reading
-		     progress ring. Both are "what is going on with this title" rather than "where am I in it". -->
+		<!-- Backdrop for the overlaid title. Sized for two lines and faded to transparent at the
+		     top; the gradient itself is built in MangaGridItemAD so it can pick up the theme accent.
+		     Kept directly above the cover so the marks and the ring still draw over it. -->
+		<View
+			android:id="@+id/view_scrim"
+			android:layout_width="match_parent"
+			android:layout_height="72dp"
+			android:layout_gravity="bottom"
+			android:visibility="gone"
+			tools:background="#CC000000"
+			tools:visibility="visible" />
+
+		<!-- Shown only by themes that draw the title over the artwork (Expressive).
+		     Layout params stay here rather than in the style: layout_* attributes are read by the
+		     parent from the tag itself, and do not reliably survive a ?attr style indirection.
+		     Its end margin leaves room for the progress ring, set in MangaGridItemAD. -->
+		<TextView
+			android:id="@+id/textView_title_overlay"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_gravity="bottom|start"
+			android:layout_marginStart="12dp"
+			android:layout_marginEnd="12dp"
+			android:layout_marginBottom="8dp"
+			style="?attr/mangaCoverTitleStyle"
+			tools:text="@tools:sample/lorem"
+			tools:visibility="visible" />
+
+		<!-- Top-left: what is new with the title (new chapters), then pinned / downloaded under it -->
 		<LinearLayout
 			android:id="@+id/layout_indicators"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_gravity="top|start"
 			android:layout_margin="@dimen/card_indicator_offset"
+			android:gravity="start"
 			android:orientation="vertical">
-
-			<LinearLayout
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:gravity="center_vertical"
-				android:orientation="horizontal">
 
 			<org.koitharu.kotatsu.core.ui.widgets.BadgeView
 				android:id="@+id/badge"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:layout_marginEnd="4dp"
 				android:visibility="gone"
 				app:maxCharacterCount="@integer/manga_badge_max_character_count"
 				tools:number="8"
 				tools:visibility="visible" />
 
-			<ImageView
-				android:id="@+id/imageView_favourite"
-				android:layout_width="@dimen/card_indicator_size_glyph"
-				android:layout_height="@dimen/card_indicator_size_glyph"
-				android:background="@drawable/bg_card_indicator"
-				android:backgroundTint="?attr/colorTertiaryContainer"
-				android:padding="4dp"
-				android:src="@drawable/ic_heart"
-				android:visibility="gone"
-				app:tint="?attr/colorOnTertiaryContainer"
-				tools:ignore="ContentDescription"
-				tools:visibility="visible" />
-
-			</LinearLayout>
-
-			<!-- Pinned / downloaded markers stack under the badges rather than sharing the corner. -->
 			<org.koitharu.kotatsu.core.ui.widgets.IconsView
 				android:id="@+id/iconsView"
 				android:layout_width="wrap_content"
@@ -82,31 +87,20 @@
 
 		</LinearLayout>
 
-		<org.koitharu.kotatsu.history.ui.util.ReadingProgressView
-			android:id="@+id/progressView"
-			android:layout_width="@dimen/card_indicator_size"
-			android:layout_height="@dimen/card_indicator_size"
+		<!-- Top-right: the favourite mark (below the dismiss button in Explore, moved there in MangaGridItemAD) -->
+		<ImageView
+			android:id="@+id/imageView_favourite"
+			android:layout_width="@dimen/card_indicator_size_glyph"
+			android:layout_height="@dimen/card_indicator_size_glyph"
 			android:layout_gravity="top|end"
 			android:layout_margin="@dimen/card_indicator_offset"
-			app:progressStyle="?attr/readingProgressStyle" />
-
-		<!-- The chapter last read, when the favourites option for it is on: under the progress ring, where the
-		     top-left marks (new chapters, favourite, pinned) don't have to make room for it -->
-		<TextView
-			android:id="@+id/textView_chapter"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:layout_gravity="top|end"
-			android:layout_marginTop="@dimen/card_chapter_pill_top"
-			android:layout_marginEnd="@dimen/card_indicator_offset"
-			android:background="@drawable/bg_chapter_pill"
-			android:maxLines="1"
-			android:paddingHorizontal="6dp"
-			android:paddingVertical="2dp"
-			android:textAppearance="?attr/textAppearanceLabelSmall"
-			android:textColor="?attr/colorOnSecondaryContainer"
+			android:background="@drawable/bg_card_indicator"
+			android:backgroundTint="?attr/colorTertiaryContainer"
+			android:padding="4dp"
+			android:src="@drawable/ic_heart"
 			android:visibility="gone"
-			tools:text="Ch. 85"
+			app:tint="?attr/colorOnTertiaryContainer"
+			tools:ignore="ContentDescription"
 			tools:visibility="visible" />
 
 		<!-- Always-visible "Not interested" for Explore. A 24dp disc (bg inset) inside a 36dp touch target. -->
@@ -125,32 +119,31 @@
 			android:visibility="gone"
 			app:tint="@android:color/white" />
 
-		<!-- Backdrop for the overlaid title. Sized for two lines and faded to transparent at the
-		     top; the gradient itself is built in MangaGridItemAD so it can pick up the theme accent.
-		     Kept directly above the cover so the badges and icons still draw over it. -->
-		<View
-			android:id="@+id/view_scrim"
-			android:layout_width="match_parent"
-			android:layout_height="72dp"
-			android:layout_gravity="bottom"
-			android:visibility="gone"
-			tools:background="#CC000000"
-			tools:visibility="visible" />
+		<!-- Bottom-right: how far it was read, as in the lists, bookmarks and alternatives -->
+		<org.koitharu.kotatsu.history.ui.util.ReadingProgressView
+			android:id="@+id/progressView"
+			android:layout_width="@dimen/card_indicator_size"
+			android:layout_height="@dimen/card_indicator_size"
+			android:layout_gravity="bottom|end"
+			android:layout_margin="@dimen/card_indicator_offset"
+			app:progressStyle="?attr/readingProgressStyle" />
 
-
-		<!-- Shown only by themes that draw the title over the artwork (Expressive).
-		     Layout params stay here rather than in the style: layout_* attributes are read by the
-		     parent from the tag itself, and do not reliably survive a ?attr style indirection. -->
+		<!-- The chapter last read, when the favourites option for it is on: just above the progress ring -->
 		<TextView
-			android:id="@+id/textView_title_overlay"
-			android:layout_width="match_parent"
+			android:id="@+id/textView_chapter"
+			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:layout_gravity="bottom|start"
-			android:layout_marginStart="12dp"
-			android:layout_marginEnd="12dp"
-			android:layout_marginBottom="8dp"
-			style="?attr/mangaCoverTitleStyle"
-			tools:text="@tools:sample/lorem"
+			android:layout_gravity="bottom|end"
+			android:layout_marginEnd="@dimen/card_indicator_offset"
+			android:layout_marginBottom="@dimen/card_chapter_pill_bottom"
+			android:background="@drawable/bg_chapter_pill"
+			android:maxLines="1"
+			android:paddingHorizontal="6dp"
+			android:paddingVertical="2dp"
+			android:textAppearance="?attr/textAppearanceLabelSmall"
+			android:textColor="?attr/colorOnSecondaryContainer"
+			android:visibility="gone"
+			tools:text="Ch. 85"
 			tools:visibility="visible" />
 
 	</FrameLayout>
