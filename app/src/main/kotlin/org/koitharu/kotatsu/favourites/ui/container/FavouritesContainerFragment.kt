@@ -136,6 +136,10 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			} else {
 				setPositiveButton(android.R.string.ok, null)
 			}
+			if (check.broken.isNotEmpty()) {
+				// Their favourites can be moved to sources that work, keeping how far they were read
+				setNeutralButton(R.string.fix_broken_sources) { _, _ -> router.openFavouriteBrokenSources() }
+			}
 		}.show()
 	}
 

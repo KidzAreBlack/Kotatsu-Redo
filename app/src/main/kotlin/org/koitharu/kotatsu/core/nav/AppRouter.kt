@@ -68,6 +68,7 @@ import org.koitharu.kotatsu.favourites.ui.FavouritesActivity
 import org.koitharu.kotatsu.favourites.ui.categories.FavouriteCategoriesActivity
 import org.koitharu.kotatsu.favourites.ui.categories.edit.FavouritesCategoryEditActivity
 import org.koitharu.kotatsu.favourites.ui.categories.select.FavoriteDialog
+import org.koitharu.kotatsu.favourites.ui.broken.FavouriteBrokenSourcesActivity
 import org.koitharu.kotatsu.favourites.ui.duplicates.FavouriteDuplicatesActivity
 import org.koitharu.kotatsu.filter.ui.FilterCoordinator
 import org.koitharu.kotatsu.filter.ui.sheet.FilterSheetFragment
@@ -272,6 +273,8 @@ class AppRouter private constructor(
     fun openFavoriteCategories() = startActivity(FavouriteCategoriesActivity::class.java)
 
     fun openFavouriteDuplicates() = startActivity(FavouriteDuplicatesActivity::class.java)
+
+    fun openFavouriteBrokenSources() = startActivity(FavouriteBrokenSourcesActivity::class.java)
 
     fun openFavoriteCategoryEdit(categoryId: Long) {
         startActivity(

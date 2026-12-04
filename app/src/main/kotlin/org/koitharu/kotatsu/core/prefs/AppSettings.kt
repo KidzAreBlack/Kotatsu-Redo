@@ -140,6 +140,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		set(value) = prefs.edit { putStringSet(KEY_FAVORITES_BROKEN_SOURCES, value) }
 
 	/** Leave favourites whose source is broken or no longer in the app out of the favourites lists. */
+	var isFavoritesLastReadChapterShown: Boolean
+		get() = prefs.getBoolean(KEY_FAVORITES_SHOW_LAST_READ, false)
+		set(value) = prefs.edit { putBoolean(KEY_FAVORITES_SHOW_LAST_READ, value) }
+
 	var isFavoritesUnavailableSourcesHidden: Boolean
 		get() = prefs.getBoolean(KEY_FAVORITES_HIDE_UNAVAILABLE, false)
 		set(value) = prefs.edit { putBoolean(KEY_FAVORITES_HIDE_UNAVAILABLE, value) }
@@ -970,6 +974,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_DISABLE_NSFW = "no_nsfw"
 		const val KEY_FAVORITES_HIDE_UNAVAILABLE = "favorites_hide_unavailable"
 		const val KEY_FAVORITES_BROKEN_SOURCES = "favorites_broken_sources"
+		const val KEY_FAVORITES_SHOW_LAST_READ = "favorites_show_last_read"
 		const val KEY_RELATED_MANGA = "related_manga"
 		const val KEY_NAV_MAIN = "nav_main"
 		const val KEY_NAV_LABELS = "nav_labels"

@@ -349,10 +349,11 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 		ListFilterOption.Macro.NSFW -> "manga.nsfw = 1"
 		is ListFilterOption.Tag -> "EXISTS(SELECT * FROM manga_tags WHERE favourites.manga_id = manga_tags.manga_id AND tag_id = ${option.tagId})"
 		is ListFilterOption.TagTitle -> "EXISTS(SELECT * FROM manga_tags LEFT JOIN tags ON tags.tag_id = manga_tags.tag_id WHERE favourites.manga_id = manga_tags.manga_id AND tags.title = ${sqlEscapeString(option.titleText)})"
-		ListFilterOption.Downloaded -> "EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id)"
+		ListFilterOption.Downloaded -> DOWNLOADED_CONDITION
 		is ListFilterOption.Source -> "manga.source = ${sqlEscapeString(option.mangaSource.name)}"
 		is ListFilterOption.ContentType -> contentTypeCondition(option)
 		is ListFilterOption.AvailableSources -> availableSourcesCondition(option.brokenSources)
+		is ListFilterOption.UnavailableSources -> "NOT ${usableSourceCondition(option.brokenSources)}"
 		else -> null
 	}
 
@@ -364,6 +365,11 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 	 * A downloaded manga is always kept: it can be read whatever became of its source.
 	 */
 	private fun availableSourcesCondition(brokenSources: Set<String>): String {
+		return "(${usableSourceCondition(brokenSources)} OR $DOWNLOADED_CONDITION)"
+	}
+
+	/** The manga's source works, whether or not it was downloaded: see [availableSourcesCondition]. */
+	private fun usableSourceCondition(brokenSources: Set<String>): String {
 		val knownSource = "(" + WorkingSourcesClause.get() +
 			"manga.source = ${sqlEscapeString(LocalMangaSource.name)} OR " +
 			"manga.source LIKE 'content:%')" +
@@ -374,8 +380,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 			}
 		val lastCheckFailed = "EXISTS(SELECT * FROM tracks WHERE tracks.manga_id = favourites.manga_id " +
 			"AND tracks.last_result = ${TrackEntity.RESULT_FAILED})"
-		val downloaded = "EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id)"
-		return "(($knownSource AND NOT $lastCheckFailed) OR $downloaded)"
+		return "($knownSource AND NOT $lastCheckFailed)"
 	}
 
 	private fun contentTypeCondition(option: ListFilterOption.ContentType): String {
@@ -395,6 +400,8 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
  * `manga.source IN (...) OR ` for the working sources, or nothing if there are none: about a thousand names, built
  * once per set of parsers rather than each time the favourites query is, which is every page loaded while scrolling.
  */
+private const val DOWNLOADED_CONDITION = "EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id)"
+
 private object WorkingSourcesClause {
 
 	@Volatile

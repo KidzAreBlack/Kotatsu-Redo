@@ -196,6 +196,29 @@ class HistoryRepository @Inject constructor(
 		return result
 	}
 
+	/**
+	 * The chapter each of [mangaIds] was last read at, as its number ("85", "85.5") or, unnumbered, its name; those
+	 * not read or whose chapters are not stored are not in it.
+	 */
+	suspend fun getLastReadChapters(mangaIds: Collection<Long>): Map<Long, String> {
+		val dao = db.getHistoryDao()
+		val result = HashMap<Long, String>(mangaIds.size)
+		for (chunk in mangaIds.chunked(MAX_QUERY_IDS)) {
+			for (chapter in dao.findLastReadChapters(chunk)) {
+				val label = if (chapter.number > 0f) {
+					val whole = chapter.number.toLong()
+					if (chapter.number == whole.toFloat()) whole.toString() else chapter.number.toString()
+				} else {
+					chapter.name.trim()
+				}
+				if (label.isNotEmpty()) {
+					result[chapter.mangaId] = label
+				}
+			}
+		}
+		return result
+	}
+
 	private fun HistoryEntity.toReadingProgress(mode: ProgressIndicatorMode): ReadingProgress? {
 		val fixedPercent = if (ReadingProgress.isCompleted(percent)) 1f else percent
 		return ReadingProgress(

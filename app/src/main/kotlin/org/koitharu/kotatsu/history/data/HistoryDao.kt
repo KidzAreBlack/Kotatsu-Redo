@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.history.data
 
 import android.database.DatabaseUtils.sqlEscapeString
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -133,6 +134,14 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
 	@Query("SELECT * FROM history WHERE manga_id IN (:ids) AND deleted_at = 0")
 	abstract suspend fun findByMangaIds(ids: Collection<Long>): List<HistoryEntity>
 
+	/** The chapter each of [ids] was last read at, if its chapters are stored; at most MAX_QUERY_IDS ids. */
+	@Query(
+		"SELECT history.manga_id AS manga_id, chapters.number AS number, chapters.name AS name FROM history " +
+			"INNER JOIN chapters ON chapters.manga_id = history.manga_id AND chapters.chapter_id = history.chapter_id " +
+			"WHERE history.manga_id IN (:ids) AND history.deleted_at = 0",
+	)
+	abstract suspend fun findLastReadChapters(ids: Collection<Long>): List<LastReadChapter>
+
 	@Query("SELECT * FROM history WHERE manga_id = :id AND deleted_at = 0")
 	abstract fun observe(id: Long): Flow<HistoryEntity?>
 
@@ -256,3 +265,9 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
 		else -> null
 	}
 }
+
+data class LastReadChapter(
+	@ColumnInfo(name = "manga_id") val mangaId: Long,
+	@ColumnInfo(name = "number") val number: Float,
+	@ColumnInfo(name = "name") val name: String,
+)

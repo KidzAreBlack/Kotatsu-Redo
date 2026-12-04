@@ -51,6 +51,27 @@ sealed interface ListFilterOption {
 			get() = "_available_sources"
 	}
 
+	/**
+	 * The opposite of [AvailableSources], downloaded ones included: favourites whose source cannot be used any more,
+	 * listed by the page that finds them a working source. Not offered as a chip.
+	 */
+	data class UnavailableSources(
+		val brokenSources: Set<String>,
+	) : ListFilterOption {
+
+		override val titleResId: Int
+			get() = R.string.fix_broken_sources
+
+		override val iconResId: Int
+			get() = R.drawable.ic_alert_outline
+
+		override val titleText: CharSequence?
+			get() = null
+
+		override val groupKey: String
+			get() = "_unavailable_sources"
+	}
+
 	data object Downloaded : ListFilterOption {
 
 		override val titleResId: Int

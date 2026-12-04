@@ -191,6 +191,9 @@
 			android:name="org.koitharu.kotatsu.favourites.ui.duplicates.FavouriteDuplicatesActivity"
 			android:label="@string/show_duplicates" />
 		<activity
+			android:name="org.koitharu.kotatsu.favourites.ui.broken.FavouriteBrokenSourcesActivity"
+			android:label="@string/fix_broken_sources" />
+		<activity
 			android:name="org.koitharu.kotatsu.settings.SettingsActivity"
 			android:exported="true"
 			android:label="@string/settings">

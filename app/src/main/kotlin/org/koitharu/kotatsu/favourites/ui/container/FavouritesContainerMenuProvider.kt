@@ -20,6 +20,7 @@ class FavouritesContainerMenuProvider(
 
 	override fun onPrepareMenu(menu: Menu) {
 		menu.findItem(R.id.action_hide_unavailable)?.isChecked = settings.isFavoritesUnavailableSourcesHidden
+		menu.findItem(R.id.action_show_last_read)?.isChecked = settings.isFavoritesLastReadChapterShown
 	}
 
 	override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
@@ -30,6 +31,14 @@ class FavouritesContainerMenuProvider(
 
 			R.id.action_duplicates -> {
 				router.openFavouriteDuplicates()
+			}
+
+			R.id.action_show_last_read -> {
+				settings.isFavoritesLastReadChapterShown = !settings.isFavoritesLastReadChapterShown
+			}
+
+			R.id.action_fix_broken -> {
+				router.openFavouriteBrokenSources()
 			}
 
 			R.id.action_check_sources -> {

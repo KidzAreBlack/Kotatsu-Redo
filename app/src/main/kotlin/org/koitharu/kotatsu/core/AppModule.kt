@@ -68,6 +68,7 @@ import org.koitharu.kotatsu.parsers.MangaLoaderContext
 import org.koitharu.kotatsu.search.ui.MangaSuggestionsProvider
 import org.koitharu.kotatsu.sync.domain.SyncController
 import org.koitharu.kotatsu.widget.WidgetUpdater
+import java.util.concurrent.TimeUnit
 import javax.inject.Provider
 import javax.inject.Singleton
 
@@ -121,7 +122,13 @@ interface AppModule {
 					.build()
 			}
 			val okHttpClientLazy = lazy {
-				okHttpClientProvider.get().newBuilder().cache(null).build()
+				// Covers give up sooner than reader pages (20 s / 60 s): a dead site's covers stop spinning and free
+				// their list items quickly. Reader pages load through their own client and are not affected.
+				okHttpClientProvider.get().newBuilder()
+					.cache(null)
+					.connectTimeout(COVER_CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
+					.readTimeout(COVER_READ_TIMEOUT_S, TimeUnit.SECONDS)
+					.build()
 			}
 			return ImageLoader.Builder(context)
 				.interceptorCoroutineContext(Dispatchers.Default)
@@ -232,3 +239,6 @@ interface AppModule {
 		)
 	}
 }
+
+private const val COVER_CONNECT_TIMEOUT_S = 10L
+private const val COVER_READ_TIMEOUT_S = 15L

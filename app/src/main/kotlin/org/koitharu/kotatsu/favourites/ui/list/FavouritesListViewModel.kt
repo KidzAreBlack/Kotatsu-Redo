@@ -30,6 +30,7 @@ import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.favourites.ui.list.FavouritesListFragment.Companion.NO_ID
 import org.koitharu.kotatsu.history.domain.MarkAsReadUseCase
 import org.koitharu.kotatsu.list.domain.ListFilterOption
+import org.koitharu.kotatsu.list.domain.LastReadChapterLabels
 import org.koitharu.kotatsu.list.domain.ListSortOrder
 import org.koitharu.kotatsu.list.domain.MangaListMapper
 import org.koitharu.kotatsu.list.domain.QuickFilterListener
@@ -63,6 +64,7 @@ class FavouritesListViewModel @Inject constructor(
 	quickFilterFactory: FavoritesListQuickFilter.Factory,
 	private val screenSearchQuery: ScreenSearchQuery,
 	private val settings: AppSettings,
+	private val lastReadChapterLabels: LastReadChapterLabels,
 	mangaDataRepository: MangaDataRepository,
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>,
 ) : MangaListViewModel(settings, mangaDataRepository, localStorageChanges), QuickFilterListener {
@@ -91,8 +93,9 @@ class FavouritesListViewModel @Inject constructor(
 		quickFilter.appliedOptions,
 		observeListModeWithTriggers(),
 		refreshTrigger,
-	) { list, filters, mode, _ ->
-		list.mapList(mode, filters)
+		settings.observeAsFlow(AppSettings.KEY_FAVORITES_SHOW_LAST_READ) { isFavoritesLastReadChapterShown },
+	) { list, filters, mode, _, showLastRead ->
+		list.mapList(mode, filters).let { if (showLastRead) lastReadChapterLabels.applyTo(it) else it }
 	}.distinctUntilChanged().onEach {
 		isPaginationReady.set(true)
 	}.catch {
