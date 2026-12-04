@@ -68,6 +68,8 @@
 	     room, a heart or a badge count does not, and matching them made the cluster overbearing. -->
 	<dimen name="card_indicator_size_glyph">22dp</dimen>
 	<dimen name="card_indicator_offset">8dp</dimen>
+	<!-- Under the progress ring: its offset + size + 4dp -->
+	<dimen name="card_chapter_pill_top">44dp</dimen>
 
 	<dimen name="chapter_check_size">16dp</dimen>
 	<dimen name="chapter_check_offset">6dp</dimen>
