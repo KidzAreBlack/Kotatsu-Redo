@@ -213,7 +213,10 @@ class DetailsViewModel @Inject constructor(
 	init {
 		loadingJob = doLoad(force = false)
 		launchJob(Dispatchers.Default + SkipErrors) {
-			val manga = mangaDetails.firstOrNull { !it?.chapters.isNullOrEmpty() } ?: return@launchJob
+			// The details loaded from the source, not the stored ones emitted first: those have the chapter list
+			// of last time, against which a manga read to its end stays "completed" though new chapters are out
+			val manga = mangaDetails.firstOrNull { it != null && it.isLoaded && !it.chapters.isNullOrEmpty() }
+				?: return@launchJob
 			val h = history.firstOrNull()
 			if (h != null) {
 				progressUpdateUseCase(manga.toManga())
