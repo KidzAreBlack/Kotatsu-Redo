@@ -7,6 +7,7 @@ import org.koitharu.kotatsu.alternatives.domain.MergeLegacyAsuraEntriesUseCase
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
+import org.koitharu.kotatsu.image.domain.SavedCovers
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.suggestions.ui.SuggestionsWorker
 import org.koitharu.kotatsu.tracker.domain.TrackerUnstuckMigrationUseCase
@@ -23,6 +24,7 @@ class WorkScheduleManager @Inject constructor(
 	private val trackerScheduler: TrackWorker.Scheduler,
 	private val trackerUnstuckMigrationProvider: Provider<TrackerUnstuckMigrationUseCase>,
 	private val mergeLegacyAsuraEntriesProvider: Provider<MergeLegacyAsuraEntriesUseCase>,
+	private val savedCoversProvider: Provider<SavedCovers>,
 	private val syncController: SyncController,
 ) : SharedPreferences.OnSharedPreferenceChangeListener {
 
@@ -66,6 +68,12 @@ class WorkScheduleManager @Inject constructor(
 			// Does nothing once there are none left.
 			runCatchingCancellable {
 				mergeLegacyAsuraEntriesProvider.get().invoke()
+			}.onFailure { it.printStackTraceDebug() }
+		}
+		processLifecycleScope.launch(Dispatchers.Default) {
+			// Covers kept for manga that have since left favourites and history
+			runCatchingCancellable {
+				savedCoversProvider.get().cleanup()
 			}.onFailure { it.printStackTraceDebug() }
 		}
 	}

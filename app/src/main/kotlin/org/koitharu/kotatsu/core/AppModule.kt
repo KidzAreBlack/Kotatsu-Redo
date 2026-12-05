@@ -61,6 +61,7 @@ import org.koitharu.kotatsu.local.data.LocalStorageCache
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.data.PageCache
 import org.koitharu.kotatsu.local.domain.model.LocalManga
+import org.koitharu.kotatsu.image.domain.SavedCoverInterceptor
 import org.koitharu.kotatsu.main.domain.CoverRestoreInterceptor
 import org.koitharu.kotatsu.main.ui.protect.AppProtectHelper
 import org.koitharu.kotatsu.main.ui.protect.ScreenshotPolicyHelper
@@ -112,6 +113,7 @@ interface AppModule {
 			imageProxyInterceptor: ImageProxyInterceptor,
 			pageFetcherFactory: MangaPageFetcher.Factory,
 			coverRestoreInterceptor: CoverRestoreInterceptor,
+			savedCoverInterceptor: SavedCoverInterceptor,
 			networkStateProvider: Provider<NetworkState>,
 			captchaHandler: CaptchaHandler,
 		): ImageLoader {
@@ -155,6 +157,8 @@ interface AppModule {
 					add(faviconFetcherFactory)
 					add(MangaPageKeyer())
 					add(pageFetcherFactory)
+					// First, so it sees the cover's own address, before the proxy or a restore changes it
+					add(savedCoverInterceptor)
 					add(imageProxyInterceptor)
 					add(coverRestoreInterceptor)
 					add(MangaSourceHeaderInterceptor())
