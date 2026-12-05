@@ -53,6 +53,7 @@ import org.koitharu.kotatsu.core.exceptions.resolve.DialogErrorObserver
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.router
+import org.koitharu.kotatsu.core.prefs.ReaderTouchArea
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ReaderMode
 import org.koitharu.kotatsu.core.ui.BaseFullscreenActivity
@@ -129,6 +130,7 @@ class ReaderActivity :
     private lateinit var scrollTimer: ScrollTimer
     private lateinit var pageSaveHelper: PageSaveHelper
     private lateinit var touchHelper: TapGridDispatcher
+    private val edgeTouchFilter = EdgeTouchFilter()
     private lateinit var eraseController: EraseController
     private lateinit var controlDelegate: ReaderControlDelegate
     private var gestureInsets: Insets = Insets.NONE
@@ -373,6 +375,20 @@ class ReaderActivity :
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // While reading, fingers on an ignored edge are left out: the hand holding the phone does not turn pages.
+        // With the controls shown every touch counts, so the buttons near the edges still work.
+        val area = if (viewBinding.appbarTop.isVisible) ReaderTouchArea.WHOLE_SCREEN else settings.readerTouchArea
+        val filtered = edgeTouchFilter.filter(ev, area, viewBinding.root.width) ?: return true
+        return try {
+            dispatchTouchEventImpl(filtered)
+        } finally {
+            if (filtered !== ev) {
+                filtered.recycle()
+            }
+        }
+    }
+
+    private fun dispatchTouchEventImpl(ev: MotionEvent): Boolean {
         when (eraseController.onTouchEvent(ev)) {
             EraseController.TouchResult.NOT_CLAIMED -> Unit
             EraseController.TouchResult.CONSUMED -> return true

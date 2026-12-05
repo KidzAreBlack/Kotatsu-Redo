@@ -187,6 +187,14 @@
                 app:drawableStartCompat="@drawable/ic_screen_rotation"
                 tools:visibility="visible" />
 
+            <!-- Which parts of the screen take touches while reading: the edges can ignore the holding hand -->
+            <org.koitharu.kotatsu.core.ui.widgets.ListItemTextView
+                android:id="@+id/button_touch_area"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/touch_area"
+                app:drawableStartCompat="@drawable/ic_tap" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_screen_lock_rotation"
                 android:layout_width="match_parent"

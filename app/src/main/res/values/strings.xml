@@ -86,6 +86,12 @@
     <string name="show_last_read_chapter">Show last-read chapter</string>
     <string name="last_read_chapter_short">Ch. %s</string>
     <string name="last_read_chapter_estimated">~Ch. %s</string>
+    <string name="touch_area">Touch area</string>
+    <string name="touch_area_summary">Touch area: %s</string>
+    <string name="touch_area_whole_screen">Whole screen</string>
+    <string name="touch_area_ignore_left">Ignore left edge</string>
+    <string name="touch_area_ignore_right">Ignore right edge</string>
+    <string name="touch_area_ignore_both">Ignore both edges</string>
     <string name="merge">Merge</string>
     <string name="last_read_chapter">Last read: chapter %1$s</string>
     <string name="last_read_about_chapter">Last read: about chapter %1$d of %2$d</string>

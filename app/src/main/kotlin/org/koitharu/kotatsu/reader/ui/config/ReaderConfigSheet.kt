@@ -1,10 +1,12 @@
 package org.koitharu.kotatsu.reader.ui.config
 
+import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CompoundButton
+import android.widget.TextView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -35,6 +37,8 @@ import org.koitharu.kotatsu.reader.domain.PageLoader
 import org.koitharu.kotatsu.reader.ui.ReaderViewModel
 import org.koitharu.kotatsu.reader.ui.ScreenOrientationHelper
 import javax.inject.Inject
+import org.koitharu.kotatsu.core.prefs.ReaderTouchArea
+import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 
 @AndroidEntryPoint
 class ReaderConfigSheet :
@@ -102,6 +106,8 @@ class ReaderConfigSheet :
         binding.checkableGroup.addOnButtonCheckedListener(this)
         binding.buttonSavePage.setOnClickListener(this)
         binding.buttonScreenRotate.setOnClickListener(this)
+        binding.buttonTouchArea.setOnClickListener(this)
+        bindTouchAreaTitle(binding.buttonTouchArea)
         binding.buttonSettings.setOnClickListener(this)
         binding.buttonImageServer.setOnClickListener(this)
         binding.buttonColorFilter.setOnClickListener(this)
@@ -161,6 +167,8 @@ class ReaderConfigSheet :
                 viewModel.toggleBookmark()
             }
 
+            R.id.button_touch_area -> showTouchAreaDialog(v.context)
+
             R.id.button_color_filter -> {
                 val page = viewModel.getCurrentPage() ?: return
                 val manga = viewModel.getMangaOrNull() ?: return
@@ -174,6 +182,31 @@ class ReaderConfigSheet :
                     viewModel.switchChapterBy(0)
                 }
             }
+        }
+    }
+
+    private fun showTouchAreaDialog(context: Context) {
+        val areas = ReaderTouchArea.entries
+        buildAlertDialog(context) {
+            setTitle(R.string.touch_area)
+            setSingleChoiceItems(
+                areas.map { context.getString(it.titleResId) }.toTypedArray(),
+                areas.indexOf(settings.readerTouchArea),
+            ) { dialog, which ->
+                settings.readerTouchArea = areas[which]
+                viewBinding?.buttonTouchArea?.let { bindTouchAreaTitle(it) }
+                dialog.dismiss()
+            }
+            setNegativeButton(android.R.string.cancel, null)
+        }.show()
+    }
+
+    private fun bindTouchAreaTitle(button: TextView) {
+        val area = settings.readerTouchArea
+        button.text = if (area == ReaderTouchArea.WHOLE_SCREEN) {
+            getString(R.string.touch_area)
+        } else {
+            getString(R.string.touch_area_summary, getString(area.titleResId))
         }
     }
 
