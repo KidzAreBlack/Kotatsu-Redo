@@ -64,6 +64,9 @@ import org.koitharu.kotatsu.discover.data.DiscoverDismissals
 import org.koitharu.kotatsu.discover.data.DismissedIndex
 import org.koitharu.kotatsu.discover.domain.MangaDismisser
 import javax.inject.Inject
+import kotlinx.coroutines.launch
+import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
+import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
 
 @HiltViewModel
 class DetailsViewModel @Inject constructor(
@@ -241,7 +244,13 @@ class DetailsViewModel @Inject constructor(
 				?: return@launchJob
 			val h = history.firstOrNull()
 			if (h != null) {
-				progressUpdateUseCase(manga.toManga())
+				// Outside this page's scope: backing out right after the chapters load must not cancel it, or
+				// the lists keep the old progress (100% with new chapters out) until the next time
+				val update = progressUpdateUseCase
+				val fresh = manga.toManga()
+				processLifecycleScope.launch(Dispatchers.Default) {
+					runCatchingCancellable { update(fresh) }.onFailure { it.printStackTraceDebug() }
+				}
 			}
 		}
 		launchJob(Dispatchers.Default + SkipErrors) {

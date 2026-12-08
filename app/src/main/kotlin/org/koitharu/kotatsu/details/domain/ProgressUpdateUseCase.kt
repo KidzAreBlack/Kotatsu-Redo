@@ -49,11 +49,13 @@ class ProgressUpdateUseCase @Inject constructor(
 			return PROGRESS_NONE
 		}
 		val chapterIndex = chapters.indexOfFirst { x -> x.id == history.chapterId }
-		val pagesCount = chapterRepo.getPages(chapter).size
-		if (pagesCount == 0) {
-			return PROGRESS_NONE
+		val pagePercent = knownPagePercent(history, chapterIndex) ?: run {
+			val pagesCount = chapterRepo.getPages(chapter).size
+			if (pagesCount == 0) {
+				return PROGRESS_NONE
+			}
+			(history.page + 1) / pagesCount.toFloat()
 		}
-		val pagePercent = (history.page + 1) / pagesCount.toFloat()
 		val ppc = 1f / chaptersCount
 		val result = ppc * chapterIndex + ppc * pagePercent
 		if (result != history.percent || history.chaptersCount != chaptersCount) {
@@ -67,6 +69,19 @@ class ProgressUpdateUseCase @Inject constructor(
 			)
 		}
 		return result
+	}
+
+	/**
+	 * How far into its chapter the history is, from the stored progress, when the chapter is still at the same place
+	 * in the list (new chapters added after it, the usual case): no need to load the chapter's pages from the source
+	 * for that, which is slow, and impossible on a site that blocks or no longer works. Null when it cannot be told.
+	 */
+	private fun knownPagePercent(history: HistoryEntity, chapterIndex: Int): Float? {
+		if (history.chaptersCount <= 0 || chapterIndex < 0 || !ReadingProgress.isValid(history.percent)) {
+			return null
+		}
+		val withinChapter = history.percent * history.chaptersCount - chapterIndex
+		return withinChapter.takeIf { it > 0f && it <= 1f + EPSILON }?.coerceAtMost(1f)
 	}
 
 	/**
@@ -102,5 +117,11 @@ class ProgressUpdateUseCase @Inject constructor(
 			database.getHistoryDao().update(history.copy(percent = estimated, chaptersCount = newTotal))
 		}
 		return estimated
+	}
+
+	private companion object {
+
+		/** Float rounding of a stored percent times the count */
+		const val EPSILON = 0.001f
 	}
 }

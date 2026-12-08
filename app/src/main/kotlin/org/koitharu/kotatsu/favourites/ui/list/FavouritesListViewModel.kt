@@ -106,11 +106,12 @@ class FavouritesListViewModel @Inject constructor(
 		refreshTrigger.value = Any()
 	}
 
-	/** The last-read chapters, when shown, are looked up again: nothing else tells the list they changed. */
+	/**
+	 * Progress and last-read chapters are looked up again: reading, or opening a manga whose new chapters lower its
+	 * progress, changes them, and nothing else tells the list.
+	 */
 	fun onReturned() {
-		if (settings.isFavoritesLastReadChapterShown) {
-			onRefresh()
-		}
+		onRefresh()
 	}
 
 	override fun onRetry() = Unit
