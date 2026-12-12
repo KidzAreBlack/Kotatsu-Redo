@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.SharedFlow
  * builds the list again from the start) is rarely needed.
  */
 private const val PAGE_SIZE = 500
+private const val GENRES_PICKER_LIMIT = 200
 
 @HiltViewModel
 class FavouritesListViewModel @Inject constructor(
@@ -125,6 +126,12 @@ class FavouritesListViewModel @Inject constructor(
 		screenSearchQuery.clear(SearchSuggestionScope.FAVOURITES)
 		quickFilter.clearFilter()
 	}
+
+	suspend fun getAvailableGenres(): List<String> = repository.findPopularTagTitles(categoryId, GENRES_PICKER_LIMIT)
+
+	fun getSelectedGenres(): Set<String> = quickFilter.selectedTagTitles()
+
+	fun setSelectedGenres(genres: Set<String>) = quickFilter.setTagTitles(genres)
 
 	fun markAsRead(items: Set<Manga>) {
 		launchLoadingJob(Dispatchers.Default) {
