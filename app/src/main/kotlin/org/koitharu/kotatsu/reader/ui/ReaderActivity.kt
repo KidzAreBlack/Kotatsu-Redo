@@ -134,6 +134,8 @@ class ReaderActivity :
         get() = readerManager.currentMode
 
     private lateinit var scrollTimer: ScrollTimer
+    internal var refreshRateController: ReaderRefreshRateController? = null
+        private set
     override val paceTracker: ReadingPaceTracker by lazy { ReadingPaceTracker(PaceStore(settings), ::isReaderResumed) }
     private lateinit var pageSaveHelper: PageSaveHelper
     private lateinit var touchHelper: TapGridDispatcher
@@ -167,6 +169,11 @@ class ReaderActivity :
         touchHelper = TapGridDispatcher(viewBinding.root, this)
         // The width is read each time it is asked for, so that turning the phone is followed
         scrollTimer = scrollTimerFactory.create(resources, this, this, paceTracker) { viewBinding.container.width }
+        refreshRateController = ReaderRefreshRateController(this, viewBinding.root).also { controller ->
+            lifecycle.addObserver(controller)
+            scrollTimer.onAutoscrollRateChanged = controller::onAutoscrollChanged
+            scrollTimer.targetHzProvider = controller::targetAutoscrollHz
+        }
         pageSaveHelper = pageSaveHelperFactory.create(this)
         controlDelegate = ReaderControlDelegate(resources, settings, tapGridSettings, this)
         eraseController = EraseController(viewBinding.eraseOverlay, imageHider, lifecycleScope, EraseHost())
@@ -306,7 +313,8 @@ class ReaderActivity :
             .setClass(this, TextReaderActivity::class.java)
             .setAction(ReaderIntent.ACTION_MANGA_READ)
             .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        handOver.removeFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+        // Intent.removeFlags(int) was added in API 26; mask directly for API 24-25 compatibility.
+        handOver.flags = handOver.flags and Intent.FLAG_ACTIVITY_NEW_DOCUMENT.inv()
         startActivity(handOver)
         finish()
     }
@@ -433,6 +441,7 @@ class ReaderActivity :
             // The finger that opened a book can still be on the screen of this one, which was never built
             return true
         }
+        refreshRateController?.onTouchEvent(ev)
         // While reading, fingers on an ignored edge are left out: the hand holding the phone does not turn pages.
         // With the controls shown every touch counts, so the buttons near the edges still work.
         val area = if (viewBinding.appbarTop.isVisible) ReaderTouchArea.WHOLE_SCREEN else settings.readerTouchArea
@@ -627,14 +636,27 @@ class ReaderActivity :
         // so is unique to this source and this install - scoping a thread to it would have given
         // every reader a private thread and called it a community.
         val localId = viewModel.getCurrentState()?.chapterId
-        val number = manga.chapters?.firstOrNull { it.id == localId }?.number
-        val chapterId = number?.let { communityRating.chapterKey(it) }
+        val chapter = manga.chapters?.firstOrNull { it.id == localId }
+        val chapterId = chapter?.number?.let { communityRating.chapterKey(it) }
+        val chapterLabel = chapter?.let { ch ->
+            if (ch.number > 0f) {
+                val formatted = org.koitharu.kotatsu.sourcescore.domain.CommunityCommentHistoryRepository.formatChapterNumber(chapterId)
+                formatted?.let { getString(R.string.community_chapter_short, it) }
+            } else {
+                ch.title?.takeIf { it.isNotBlank() }
+            }
+        }
         lifecycleScope.launch {
             val workId = communityRating.workId(manga)
             if (workId == null) {
                 Snackbar.make(viewBinding.root, R.string.community_comments_unavailable, Snackbar.LENGTH_SHORT).show()
             } else {
-                CommunityCommentsSheet.show(supportFragmentManager, workId, chapterId)
+                CommunityCommentsSheet.show(
+                    fm = supportFragmentManager,
+                    workId = workId,
+                    chapterId = chapterId,
+                    chapterLabel = chapterLabel,
+                )
             }
         }
     }
