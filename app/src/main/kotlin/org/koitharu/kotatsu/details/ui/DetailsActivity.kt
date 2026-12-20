@@ -461,6 +461,17 @@ class DetailsActivity :
 
 	private fun onLoadingStateChanged(isLoading: Boolean) {
 		viewBinding.swipeRefreshLayout.isRefreshing = isLoading
+		viewModel.mangaDetails.value?.let { bindDescription(it, isLoading) }
+	}
+
+	/**
+	 * The saved copy shown first has no description (it is not stored): while the source is being asked, say it is
+	 * loading rather than that there is none. If the source can't be reached, there is none to show.
+	 */
+	private fun bindDescription(details: MangaDetails, isLoading: Boolean) {
+		viewBinding.textViewDescription.text = details.description.ifNullOrEmpty {
+			getString(if (isLoading && !details.isLoaded) R.string.loading_ else R.string.no_description)
+		}
 	}
 
 	private fun onScrobblingInfoChanged(scrobblings: List<ScrobblingInfo>) {
@@ -500,7 +511,7 @@ class DetailsActivity :
 			textViewSubtitle.textAndVisible = null
 			textViewNsfw16.isVisible = manga.contentRating == ContentRating.SUGGESTIVE
 			textViewNsfw18.isVisible = manga.contentRating == ContentRating.ADULT
-			textViewDescription.text = details.description.ifNullOrEmpty { getString(R.string.no_description) }
+			bindDescription(details, viewModel.isLoading.value)
 		}
 		with(infoBinding) {
 			val translation = details.getLocale()
