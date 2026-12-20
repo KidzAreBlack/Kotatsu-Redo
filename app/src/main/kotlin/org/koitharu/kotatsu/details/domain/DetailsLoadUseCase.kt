@@ -38,6 +38,8 @@ import org.koitharu.kotatsu.parsers.util.recoverNotNull
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import java.net.UnknownHostException
 import javax.inject.Inject
+import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
+import org.koitharu.kotatsu.image.domain.SavedCovers
 
 class DetailsLoadUseCase @Inject constructor(
     private val mangaDataRepository: MangaDataRepository,
@@ -47,6 +49,7 @@ class DetailsLoadUseCase @Inject constructor(
     private val imageGetter: Html.ImageGetter,
     private val networkState: NetworkState,
     private val parsersUpdater: ParsersUpdater,
+    private val savedCovers: SavedCovers,
 ) {
 
     operator fun invoke(intent: MangaIntent, force: Boolean): Flow<MangaDetails> = flow {
@@ -138,13 +141,14 @@ class DetailsLoadUseCase @Inject constructor(
             val localManga = localMangaRepository.findSavedManga(manga, withDetails = true)
             val cachedDetails = (repository as? CachingMangaRepository)?.peekDetails(manga)
             val baseManga = cachedDetails ?: manga
+            val savedDescription = runCatchingCancellable { savedCovers.findDescription(manga.id) }.getOrNull()
             val hasChapters = !baseManga.chapters.isNullOrEmpty() || !localManga?.manga?.chapters.isNullOrEmpty()
             emit(
                 MangaDetails(
                     manga = baseManga,
                     localManga = localManga,
                     override = override,
-                    description = (baseManga.description ?: localManga?.manga?.description)
+                    description = (baseManga.description ?: localManga?.manga?.description ?: savedDescription)
                         ?.parseAsHtml(withImages = false),
                     isLoaded = hasChapters,
                 ),
@@ -158,12 +162,15 @@ class DetailsLoadUseCase @Inject constructor(
             getDetails(manga, force)
         }
         val localManga = localMangaRepository.findSavedManga(manga, withDetails = true)
+        // The one kept for library manga: shown at once, and still there if the source can't be reached
+        val savedDescription = runCatchingCancellable { savedCovers.findDescription(manga.id) }.getOrNull()
         emit(
             MangaDetails(
                 manga = manga,
                 localManga = localManga,
                 override = override,
-                description = (localManga?.manga?.description ?: manga.description)?.parseAsHtml(withImages = false),
+                description = (localManga?.manga?.description ?: manga.description ?: savedDescription)
+                    ?.parseAsHtml(withImages = false),
                 isLoaded = false,
             ),
         )
@@ -173,10 +180,14 @@ class DetailsLoadUseCase @Inject constructor(
             localManga = localManga,
             override = override,
             description = (remoteDetails.description
-                ?: localManga?.manga?.description)?.parseAsHtml(withImages = true),
+                ?: localManga?.manga?.description ?: savedDescription)?.parseAsHtml(withImages = true),
             isLoaded = true,
         )
         emit(mangaDetails)
+        remoteDetails.description?.let { description ->
+            runCatchingCancellable { savedCovers.saveDescription(manga.id, description) }
+                .onFailure { it.printStackTraceDebug() }
+        }
         mangaDataRepository.updateChapters(mangaDetails.toManga())
         mangaDataRepository.updateCover(remoteDetails)
     }
