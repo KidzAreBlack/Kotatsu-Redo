@@ -112,7 +112,7 @@ class DetailsLoadUseCase @Inject constructor(
                 manga = remoteDetails ?: remoteManga,
                 localManga = LocalManga(localDetails),
                 override = override,
-                description = (remoteDetails ?: localDetails).description?.parseAsHtml(withImages = true),
+                description = firstDescription(withImages = true, remoteDetails?.description, localDetails.description),
                 isLoaded = true,
             )
             emit(mangaDetails)
@@ -148,8 +148,12 @@ class DetailsLoadUseCase @Inject constructor(
                     manga = baseManga,
                     localManga = localManga,
                     override = override,
-                    description = (baseManga.description ?: localManga?.manga?.description ?: savedDescription)
-                        ?.parseAsHtml(withImages = false),
+                    description = firstDescription(
+                        withImages = false,
+                        baseManga.description,
+                        localManga?.manga?.description,
+                        savedDescription,
+                    ),
                     isLoaded = hasChapters,
                 ),
             )
@@ -169,8 +173,12 @@ class DetailsLoadUseCase @Inject constructor(
                 manga = manga,
                 localManga = localManga,
                 override = override,
-                description = (localManga?.manga?.description ?: manga.description ?: savedDescription)
-                    ?.parseAsHtml(withImages = false),
+                description = firstDescription(
+                    withImages = false,
+                    localManga?.manga?.description,
+                    manga.description,
+                    savedDescription,
+                ),
                 isLoaded = false,
             ),
         )
@@ -179,12 +187,18 @@ class DetailsLoadUseCase @Inject constructor(
             manga = remoteDetails,
             localManga = localManga,
             override = override,
-            description = (remoteDetails.description
-                ?: localManga?.manga?.description ?: savedDescription)?.parseAsHtml(withImages = true),
+            // A source that sends an empty description doesn't replace the one already shown
+            description = firstDescription(
+                withImages = true,
+                remoteDetails.description,
+                localManga?.manga?.description,
+                savedDescription,
+                manga.description,
+            ),
             isLoaded = true,
         )
         emit(mangaDetails)
-        remoteDetails.description?.let { description ->
+        remoteDetails.description?.takeIf { it.parseAsHtml(withImages = false) != null }?.let { description ->
             runCatchingCancellable { savedCovers.saveDescription(manga.id, description) }
                 .onFailure { it.printStackTraceDebug() }
         }
@@ -205,6 +219,20 @@ class DetailsLoadUseCase @Inject constructor(
         } else {
             null
         }
+    }
+
+    /**
+     * The first of [candidates] with something in it once read as HTML: an empty one, or one with only empty tags,
+     * is a description missing, not one to show in place of the next.
+     */
+    private suspend fun firstDescription(withImages: Boolean, vararg candidates: String?): CharSequence? {
+        for (candidate in candidates) {
+            if (candidate.isNullOrBlank()) {
+                continue
+            }
+            candidate.parseAsHtml(withImages)?.let { return it }
+        }
+        return null
     }
 
     private suspend fun String.parseAsHtml(withImages: Boolean): CharSequence? = if (withImages) {
