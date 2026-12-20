@@ -38,8 +38,6 @@ import org.koitharu.kotatsu.parsers.util.recoverNotNull
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import java.net.UnknownHostException
 import javax.inject.Inject
-import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
-import org.koitharu.kotatsu.image.domain.SavedCovers
 
 class DetailsLoadUseCase @Inject constructor(
     private val mangaDataRepository: MangaDataRepository,
@@ -49,7 +47,6 @@ class DetailsLoadUseCase @Inject constructor(
     private val imageGetter: Html.ImageGetter,
     private val networkState: NetworkState,
     private val parsersUpdater: ParsersUpdater,
-    private val savedCovers: SavedCovers,
 ) {
 
     operator fun invoke(intent: MangaIntent, force: Boolean): Flow<MangaDetails> = flow {
@@ -112,7 +109,7 @@ class DetailsLoadUseCase @Inject constructor(
                 manga = remoteDetails ?: remoteManga,
                 localManga = LocalManga(localDetails),
                 override = override,
-                description = firstDescription(withImages = true, remoteDetails?.description, localDetails.description),
+                description = (remoteDetails ?: localDetails).description?.parseAsHtml(withImages = true),
                 isLoaded = true,
             )
             emit(mangaDetails)
@@ -141,19 +138,14 @@ class DetailsLoadUseCase @Inject constructor(
             val localManga = localMangaRepository.findSavedManga(manga, withDetails = true)
             val cachedDetails = (repository as? CachingMangaRepository)?.peekDetails(manga)
             val baseManga = cachedDetails ?: manga
-            val savedDescription = runCatchingCancellable { savedCovers.findDescription(manga.id) }.getOrNull()
             val hasChapters = !baseManga.chapters.isNullOrEmpty() || !localManga?.manga?.chapters.isNullOrEmpty()
             emit(
                 MangaDetails(
                     manga = baseManga,
                     localManga = localManga,
                     override = override,
-                    description = firstDescription(
-                        withImages = false,
-                        baseManga.description,
-                        localManga?.manga?.description,
-                        savedDescription,
-                    ),
+                    description = (baseManga.description ?: localManga?.manga?.description)
+                        ?.parseAsHtml(withImages = false),
                     isLoaded = hasChapters,
                 ),
             )
@@ -166,19 +158,12 @@ class DetailsLoadUseCase @Inject constructor(
             getDetails(manga, force)
         }
         val localManga = localMangaRepository.findSavedManga(manga, withDetails = true)
-        // The one kept for library manga: shown at once, and still there if the source can't be reached
-        val savedDescription = runCatchingCancellable { savedCovers.findDescription(manga.id) }.getOrNull()
         emit(
             MangaDetails(
                 manga = manga,
                 localManga = localManga,
                 override = override,
-                description = firstDescription(
-                    withImages = false,
-                    localManga?.manga?.description,
-                    manga.description,
-                    savedDescription,
-                ),
+                description = (localManga?.manga?.description ?: manga.description)?.parseAsHtml(withImages = false),
                 isLoaded = false,
             ),
         )
@@ -187,21 +172,11 @@ class DetailsLoadUseCase @Inject constructor(
             manga = remoteDetails,
             localManga = localManga,
             override = override,
-            // A source that sends an empty description doesn't replace the one already shown
-            description = firstDescription(
-                withImages = true,
-                remoteDetails.description,
-                localManga?.manga?.description,
-                savedDescription,
-                manga.description,
-            ),
+            description = (remoteDetails.description
+                ?: localManga?.manga?.description)?.parseAsHtml(withImages = true),
             isLoaded = true,
         )
         emit(mangaDetails)
-        remoteDetails.description?.takeIf { it.parseAsHtml(withImages = false) != null }?.let { description ->
-            runCatchingCancellable { savedCovers.saveDescription(manga.id, description) }
-                .onFailure { it.printStackTraceDebug() }
-        }
         mangaDataRepository.updateChapters(mangaDetails.toManga())
         mangaDataRepository.updateCover(remoteDetails)
     }
@@ -219,20 +194,6 @@ class DetailsLoadUseCase @Inject constructor(
         } else {
             null
         }
-    }
-
-    /**
-     * The first of [candidates] with something in it once read as HTML: an empty one, or one with only empty tags,
-     * is a description missing, not one to show in place of the next.
-     */
-    private suspend fun firstDescription(withImages: Boolean, vararg candidates: String?): CharSequence? {
-        for (candidate in candidates) {
-            if (candidate.isNullOrBlank()) {
-                continue
-            }
-            candidate.parseAsHtml(withImages)?.let { return it }
-        }
-        return null
     }
 
     private suspend fun String.parseAsHtml(withImages: Boolean): CharSequence? = if (withImages) {

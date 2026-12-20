@@ -14,9 +14,6 @@ import javax.inject.Singleton
  * cache: the cache is limited in size and can be emptied by the system or a cleaner app, so a favourite's cover could
  * go missing and, on a site that blocks or no longer works, not come back. Next to each cover is the address it was
  * downloaded from, so one that changed is downloaded again (the saved one stays shown if that fails).
- *
- * Their descriptions are kept here too: the database doesn't store them, so a manga page had none to show until the
- * source answered, and none at all when it is slow, blocking or broken.
  */
 @Singleton
 class SavedCovers @Inject constructor(
@@ -48,30 +45,12 @@ class SavedCovers @Inject constructor(
 		urlFile(mangaId).writeText(url)
 	}
 
-	/** The description last loaded for [mangaId], if it is in the library and had one. */
-	suspend fun findDescription(mangaId: Long): String? = withContext(Dispatchers.IO) {
-		descriptionFile(mangaId).takeIf { it.isFile }?.readText()?.takeUnless { it.isBlank() }
-	}
-
-	/** Keeps [description] for [mangaId] when it is in the library and the one kept differs. */
-	suspend fun saveDescription(mangaId: Long, description: String) {
-		if (description.isBlank() || findDescription(mangaId) == description || !isInLibrary(mangaId)) {
-			return
-		}
-		withContext(Dispatchers.IO) {
-			dir.mkdirs()
-			val tmp = File(dir, "$mangaId.desc.tmp")
-			tmp.writeText(description)
-			check(tmp.renameTo(descriptionFile(mangaId)))
-		}
-	}
-
 	suspend fun delete(mangaId: Long) = withContext(Dispatchers.IO) {
 		coverFile(mangaId).delete()
 		urlFile(mangaId).delete()
 	}
 
-	/** Deletes the covers and descriptions of manga no longer in favourites or history. */
+	/** Deletes the covers of manga no longer in favourites or history. */
 	suspend fun cleanup() {
 		val files = withContext(Dispatchers.IO) { dir.listFiles() } ?: return
 		if (files.isEmpty()) {
@@ -91,8 +70,6 @@ class SavedCovers @Inject constructor(
 	private fun coverFile(mangaId: Long) = File(dir, "$mangaId.img")
 
 	private fun urlFile(mangaId: Long) = File(dir, "$mangaId.url")
-
-	private fun descriptionFile(mangaId: Long) = File(dir, "$mangaId.desc")
 
 	class Saved(
 		val file: File,
