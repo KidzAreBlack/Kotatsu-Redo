@@ -210,6 +210,8 @@ class HistoryRepository @Inject constructor(
 		return result
 	}
 
+	suspend fun getLastUpdate(): Long = db.getHistoryDao().findLastUpdate() ?: 0L
+
 	/**
 	 * The chapter each of [mangaIds] was last read at, as its number ("85", "85.5") or, unnumbered, its name. When
 	 * that chapter is not among the stored ones (a restored backup, a site that changed its chapter ids, a broken

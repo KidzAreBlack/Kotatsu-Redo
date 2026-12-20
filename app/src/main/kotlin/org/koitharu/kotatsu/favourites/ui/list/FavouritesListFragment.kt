@@ -45,6 +45,7 @@ class FavouritesListFragment : MangaListFragment(), PopupMenu.OnMenuItemClickLis
 	override fun onPause() {
 		super.onPause()
 		wasPaused = true
+		viewModel.onLeft()
 	}
 
 	override fun onResume() {

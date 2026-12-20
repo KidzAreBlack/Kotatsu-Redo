@@ -36,7 +36,7 @@ class SavedCoverInterceptor @Inject constructor(
 			if (result is SuccessResult) {
 				return result
 			}
-			runCatchingCancellable { savedCovers.delete(manga.id) } // unreadable: downloaded again below
+			// Unreadable this time: downloaded again below, and saved over it if that works
 		}
 		val result = chain.proceed()
 		if (result is SuccessResult) {

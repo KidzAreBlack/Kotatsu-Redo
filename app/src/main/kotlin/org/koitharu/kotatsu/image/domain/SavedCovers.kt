@@ -6,8 +6,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Covers of the manga in the library (favourites and history), kept in the app's own storage rather than the image
@@ -23,17 +26,59 @@ class SavedCovers @Inject constructor(
 
 	private val dir = File(context.filesDir, DIR_NAME)
 
+	/**
+	 * The address each saved cover came from, read from the folder once: covers are looked up on every bind, from
+	 * the memory cache too, and a file read for each would be wasted on scrolling.
+	 */
+	private val index = ConcurrentHashMap<Long, String>()
+	private val indexLock = Mutex()
+
+	@Volatile
+	private var isIndexed = false
+
+	/** Manga last found outside the library, and when: not asked again on every bind of their cover. */
+	private val notInLibrary = ConcurrentHashMap<Long, Long>()
+
 	/** The saved cover of [mangaId] and the address it came from, if there is one. */
-	suspend fun find(mangaId: Long): Saved? = withContext(Dispatchers.IO) {
-		val file = coverFile(mangaId)
-		if (file.isFile && file.length() > 0) {
-			Saved(file, urlFile(mangaId).takeIf { it.isFile }?.readText())
-		} else {
-			null
-		}
+	suspend fun find(mangaId: Long): Saved? {
+		ensureIndexed()
+		val url = index[mangaId] ?: return null
+		return Saved(coverFile(mangaId), url)
 	}
 
-	suspend fun isInLibrary(mangaId: Long): Boolean = database.getHistoryDao().isInLibrary(mangaId)
+	suspend fun isInLibrary(mangaId: Long): Boolean {
+		val checkedAt = notInLibrary[mangaId]
+		if (checkedAt != null && System.currentTimeMillis() - checkedAt < NOT_IN_LIBRARY_TTL) {
+			return false
+		}
+		val isIn = database.getHistoryDao().isInLibrary(mangaId)
+		if (isIn) {
+			notInLibrary.remove(mangaId)
+		} else {
+			notInLibrary[mangaId] = System.currentTimeMillis()
+		}
+		return isIn
+	}
+
+	private suspend fun ensureIndexed() {
+		if (isIndexed) {
+			return
+		}
+		indexLock.withLock {
+			if (isIndexed) {
+				return
+			}
+			withContext(Dispatchers.IO) {
+				dir.listFiles { f -> f.name.endsWith(".url") }?.forEach { urlFile ->
+					val id = urlFile.name.substringBefore('.').toLongOrNull() ?: return@forEach
+					if (coverFile(id).length() > 0) {
+						index[id] = urlFile.readText()
+					}
+				}
+			}
+			isIndexed = true
+		}
+	}
 
 	/** Keeps a copy of [source] (a downloaded cover) as the cover of [mangaId], from [url]. */
 	suspend fun save(mangaId: Long, url: String, source: File) = withContext(Dispatchers.IO) {
@@ -43,12 +88,9 @@ class SavedCovers @Inject constructor(
 		source.copyTo(tmp, overwrite = true)
 		check(tmp.renameTo(coverFile(mangaId)))
 		urlFile(mangaId).writeText(url)
+		index[mangaId] = url
 	}
 
-	suspend fun delete(mangaId: Long) = withContext(Dispatchers.IO) {
-		coverFile(mangaId).delete()
-		urlFile(mangaId).delete()
-	}
 
 	/** Deletes the covers of manga no longer in favourites or history. */
 	suspend fun cleanup() {
@@ -62,6 +104,9 @@ class SavedCovers @Inject constructor(
 				val id = file.name.substringBefore('.').toLongOrNull()
 				if (id == null || id !in library) {
 					file.delete()
+					if (id != null) {
+						index.remove(id)
+					}
 				}
 			}
 		}
@@ -79,5 +124,8 @@ class SavedCovers @Inject constructor(
 	private companion object {
 
 		const val DIR_NAME = "saved_covers"
+
+		/** A manga favourited or read gets its cover saved within this long */
+		const val NOT_IN_LIBRARY_TTL = 5 * 60 * 1000L
 	}
 }

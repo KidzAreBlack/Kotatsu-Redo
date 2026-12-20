@@ -47,6 +47,7 @@ import javax.inject.Inject
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.domain.model.LocalManga
 import kotlinx.coroutines.flow.SharedFlow
+import org.koitharu.kotatsu.history.data.HistoryRepository
 
 /**
  * Favourites are on the device and their badges are looked up a query for the whole page, so a page can hold most
@@ -66,6 +67,7 @@ class FavouritesListViewModel @Inject constructor(
 	private val screenSearchQuery: ScreenSearchQuery,
 	private val settings: AppSettings,
 	private val lastReadChapterLabels: LastReadChapterLabels,
+	private val historyRepository: HistoryRepository,
 	mangaDataRepository: MangaDataRepository,
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>,
 ) : MangaListViewModel(settings, mangaDataRepository, localStorageChanges), QuickFilterListener {
@@ -112,8 +114,24 @@ class FavouritesListViewModel @Inject constructor(
 	 * progress, changes them, and nothing else tells the list.
 	 */
 	fun onReturned() {
-		onRefresh()
+		val mark = historyMark ?: return onRefresh()
+		launchJob(Dispatchers.Default) {
+			// Re-reading the whole list is skipped when nothing was read while away (switching tabs, say)
+			if (historyRepository.getLastUpdate() != mark) {
+				onRefresh()
+			}
+		}
 	}
+
+	/** Called when the list is left: remembers how the history stood, for [onReturned]. */
+	fun onLeft() {
+		launchJob(Dispatchers.Default) {
+			historyMark = historyRepository.getLastUpdate()
+		}
+	}
+
+	@Volatile
+	private var historyMark: Long? = null
 
 	override fun onRetry() = Unit
 

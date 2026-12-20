@@ -139,6 +139,7 @@ class ReaderActivity :
     private lateinit var pageSaveHelper: PageSaveHelper
     private lateinit var touchHelper: TapGridDispatcher
     private val edgeTouchFilter = EdgeTouchFilter()
+    private var gestureTouchArea = ReaderTouchArea.WHOLE_SCREEN
     private lateinit var eraseController: EraseController
     private lateinit var controlDelegate: ReaderControlDelegate
     private var gestureInsets: Insets = Insets.NONE
@@ -443,8 +444,15 @@ class ReaderActivity :
         refreshRateController?.onTouchEvent(ev)
         // While reading, fingers on an ignored edge are left out: the hand holding the phone does not turn pages.
         // With the controls shown every touch counts, so the buttons near the edges still work.
-        val area = if (viewBinding.appbarTop.isVisible) ReaderTouchArea.WHOLE_SCREEN else settings.readerTouchArea
-        val filtered = edgeTouchFilter.filter(ev, area, viewBinding.root.width) ?: return true
+        // Decided when a gesture starts (the setting is not read again on every move of the finger)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            gestureTouchArea = if (viewBinding.appbarTop.isVisible) {
+                ReaderTouchArea.WHOLE_SCREEN
+            } else {
+                settings.readerTouchArea
+            }
+        }
+        val filtered = edgeTouchFilter.filter(ev, gestureTouchArea, viewBinding.root.width) ?: return true
         return try {
             dispatchTouchEventImpl(filtered)
         } finally {

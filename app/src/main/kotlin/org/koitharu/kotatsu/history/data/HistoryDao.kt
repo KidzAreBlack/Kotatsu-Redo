@@ -177,6 +177,10 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
 	@Query("SELECT * FROM history WHERE manga_id IN (:ids) AND deleted_at = 0")
 	abstract suspend fun findByMangaIds(ids: Collection<Long>): List<HistoryEntity>
 
+	/** When the history last changed: compared across a visit elsewhere to tell whether anything was read. */
+	@Query("SELECT MAX(updated_at) FROM history")
+	abstract suspend fun findLastUpdate(): Long?
+
 	/** Whether the manga is in favourites or history: what [org.koitharu.kotatsu.image.domain.SavedCovers] keeps. */
 	@Query(
 		"SELECT EXISTS(SELECT 1 FROM history WHERE manga_id = :mangaId AND deleted_at = 0) OR " +
