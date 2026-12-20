@@ -10,6 +10,7 @@ import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.history.data.HistoryEntity
 import org.koitharu.kotatsu.history.domain.HistoryWriteLog
+import org.koitharu.kotatsu.history.domain.ProgressRewrites
 import org.koitharu.kotatsu.list.domain.ReadingProgress
 import org.koitharu.kotatsu.list.domain.ReadingProgress.Companion.PROGRESS_NONE
 import org.koitharu.kotatsu.local.data.LocalMangaRepository
@@ -82,6 +83,7 @@ class ProgressUpdateUseCase @Inject constructor(
 					chaptersCount = chaptersCount,
 				),
 			)
+			ProgressRewrites.notify(manga.id)
 		}
 		return result
 	}
@@ -130,6 +132,7 @@ class ProgressUpdateUseCase @Inject constructor(
 		if (estimated != history.percent || history.chaptersCount != newTotal) {
 			HistoryWriteLog.progressRewrite(details, history.percent, estimated, history.chaptersCount, newTotal)
 			database.getHistoryDao().update(history.copy(percent = estimated, chaptersCount = newTotal))
+			ProgressRewrites.notify(details.id)
 		}
 		return estimated
 	}
