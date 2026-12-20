@@ -346,8 +346,21 @@ class DetailsViewModel @Inject constructor(
 					)
 				}
 			}.collect {
-				mangaDetails.value = it
+				mangaDetails.value = it.keepingDescriptionOf(mangaDetails.value)
 			}
+	}
+
+	/**
+	 * A later load of the same manga that comes without a description (the source sent none, or an empty one) keeps
+	 * the one already shown, rather than replacing it with "No description".
+	 */
+	private fun MangaDetails.keepingDescriptionOf(previous: MangaDetails?): MangaDetails {
+		val kept = previous?.description
+		return if (description.isNullOrBlank() && previous?.id == id && !kept.isNullOrBlank()) {
+			copy(description = kept)
+		} else {
+			this
+		}
 	}
 
 	private class DefaultBranch(val name: String?, val isFromHistory: Boolean)
